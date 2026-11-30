@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     'dashboard',
     'historique',
     'parametres',
+    'environnement',
     'api',
 ]
 
@@ -221,4 +222,3 @@ LOGGING = {
     'root': {'handlers': ['console'], 'level': env('DJANGO_LOG_LEVEL', 'INFO')},
     'loggers': {'django.server': {'level': 'WARNING'}},
 }
-THINGSPEAK_API = env("THINGSPEAK_API", "https://api.thingspeak.com")

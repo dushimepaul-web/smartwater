@@ -12,5 +12,6 @@ urlpatterns = [
     path('alertes/', include('alertes.urls')),
     path('parametres/', include('parametres.urls')),
     path('roles/', include('roles.urls')),
+    path('env/', include('environnement.urls')),
     path('api/', include('api.urls')),
 ]

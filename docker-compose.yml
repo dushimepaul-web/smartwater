@@ -70,6 +70,38 @@ services:
       mqtt:
         condition: service_started
 
+  virtual_engine:
+    image: smartwater:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      MIGRER: "0"
+    command: ["python", "manage.py", "moteur_virtuel"]
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+
+  mqtt_env_listener:
+    image: smartwater:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      MQTT_HOST: mqtt
+      MQTT_PORT: "1883"
+      MIGRER: "0"
+    command: ["python", "manage.py", "mqtt_env_listener"]
+    depends_on:
+      web:
+        condition: service_started
+      mqtt:
+        condition: service_started
+
   caddy:
     image: caddy:2
     restart: unless-stopped

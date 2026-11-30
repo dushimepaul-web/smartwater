@@ -1,0 +1,93 @@
+{% extends 'environnement/base.html' %}
+{% block title %}Alertes{% endblock %}
+{% block page_title %}Centre d'alertes{% endblock %}
+{% block eyebrow %}Exploitation · incidents{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="kpi"><div class="kpi-icon red"><i class="bi bi-exclamation-octagon"></i></div><div><div class="kpi-value">{{ nb_critiques }}</div><div class="kpi-label">Critiques ouvertes</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="kpi"><div class="kpi-icon orange"><i class="bi bi-exclamation-triangle"></i></div><div><div class="kpi-value">{{ nb_avertissements }}</div><div class="kpi-label">Avertissements</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="kpi"><div class="kpi-icon blue"><i class="bi bi-bell"></i></div><div><div class="kpi-value">{{ nb_nouvelles }}</div><div class="kpi-label">Nouvelles</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="kpi"><div class="kpi-icon"><i class="bi bi-list-check"></i></div><div><div class="kpi-value">{{ page.paginator.count }}</div><div class="kpi-label">Total filtré</div></div></div></div>
+</div>
+
+<form class="filterbar mb-3" method="get">
+  <div>
+    <label class="form-label" for="statut">Statut</label>
+    <select class="form-select" id="statut" name="statut">
+      <option value="">Tous</option>
+      <option value="nouvelle" {% if statut_filtre == 'nouvelle' %}selected{% endif %}>Nouvelle</option>
+      <option value="lue" {% if statut_filtre == 'lue' %}selected{% endif %}>Lue</option>
+      <option value="resolue" {% if statut_filtre == 'resolue' %}selected{% endif %}>Résolue</option>
+    </select>
+  </div>
+  <div>
+    <label class="form-label" for="niveau">Niveau</label>
+    <select class="form-select" id="niveau" name="niveau">
+      <option value="">Tous</option>
+      <option value="info" {% if niveau_filtre == 'info' %}selected{% endif %}>Information</option>
+      <option value="warning" {% if niveau_filtre == 'warning' %}selected{% endif %}>Avertissement</option>
+      <option value="critical" {% if niveau_filtre == 'critical' %}selected{% endif %}>Critique</option>
+    </select>
+  </div>
+  <div>
+    <label class="form-label" for="module">Module</label>
+    <select class="form-select" id="module" name="module">
+      <option value="">Tous</option>
+      {% for m in modules %}<option value="{{ m.code }}" {% if m.code == module_filtre %}selected{% endif %}>{{ m.nom }}</option>{% endfor %}
+    </select>
+  </div>
+  <button class="btn btn-success" type="submit"><i class="bi bi-funnel"></i> Filtrer</button>
+  <a class="btn btn-outline-secondary" href="{% url 'env_alertes' %}"><i class="bi bi-arrow-counterclockwise"></i> Réinitialiser</a>
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Niveau</th><th>Message</th><th>Module</th><th>Station / capteur</th><th>Valeur</th><th>Date</th><th>Statut</th><th class="text-end">Actions</th></tr></thead>
+      <tbody>
+      {% for a in page %}
+        <tr>
+          <td><span class="badge badge-{{ a.couleur }}-soft"><i class="bi {{ a.icone }}"></i> {{ a.get_niveau_display }}</span></td>
+          <td class="fw-semibold">{{ a.message }}</td>
+          <td>{{ a.module.nom|default:'Système' }}</td>
+          <td><div>{{ a.station.nom|default:'—' }}</div><div class="text-muted small">{{ a.capteur.nom|default:'' }}</div></td>
+          <td>{% if a.valeur is not None %}{{ a.valeur|floatformat:1 }}{% else %}—{% endif %}</td>
+          <td class="text-muted small">{{ a.date_alerte|date:'d/m/Y H:i:s' }}</td>
+          <td>
+            {% if a.statut == 'nouvelle' %}<span class="badge badge-warning-soft">Nouvelle</span>
+            {% elif a.statut == 'lue' %}<span class="badge badge-info-soft">Lue</span>
+            {% else %}<span class="badge badge-soft">Résolue</span>{% endif %}
+          </td>
+          <td class="text-end">
+            {% if a.statut == 'nouvelle' %}
+            <form method="post" class="d-inline">{% csrf_token %}
+              <input type="hidden" name="alerte" value="{{ a.pk }}"><input type="hidden" name="statut" value="lue">
+              <button class="btn btn-sm btn-outline-secondary" type="submit" title="Marquer lue"><i class="bi bi-check2"></i></button>
+            </form>
+            {% endif %}
+            {% if a.statut != 'resolue' %}
+            <form method="post" class="d-inline">{% csrf_token %}
+              <input type="hidden" name="alerte" value="{{ a.pk }}"><input type="hidden" name="statut" value="resolue">
+              <button class="btn btn-sm btn-outline-success" type="submit" title="Résoudre"><i class="bi bi-check2-all"></i></button>
+            </form>
+            {% endif %}
+            {% if a.statut == 'resolue' %}<span class="text-muted small">{{ a.date_resolution|date:'d/m H:i' }}</span>{% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8"><div class="empty-state"><i class="bi bi-shield-check"></i>Aucune alerte pour ce filtre.</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if page.has_other_pages %}
+<nav class="mt-3"><ul class="pagination justify-content-center">
+  {% if page.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page.previous_page_number }}&statut={{ statut_filtre }}&niveau={{ niveau_filtre }}&module={{ module_filtre }}">Précédent</a></li>{% endif %}
+  <li class="page-item disabled"><span class="page-link">Page {{ page.number }} / {{ page.paginator.num_pages }}</span></li>
+  {% if page.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page.next_page_number }}&statut={{ statut_filtre }}&niveau={{ niveau_filtre }}&module={{ module_filtre }}">Suivant</a></li>{% endif %}
+</ul></nav>
+{% endif %}
+{% endblock %}

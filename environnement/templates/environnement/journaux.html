@@ -1,0 +1,64 @@
+{% extends 'environnement/base.html' %}
+{% block title %}Journaux{% endblock %}
+{% block page_title %}Journaux système{% endblock %}
+{% block eyebrow %}Administration · traçabilité{% endblock %}
+
+{% block content %}
+<form class="filterbar mb-3" method="get">
+  <div>
+    <label class="form-label" for="niveau">Niveau</label>
+    <select class="form-select" id="niveau" name="niveau">
+      <option value="">Tous</option>
+      <option value="info" {% if niveau_filtre == 'info' %}selected{% endif %}>Information</option>
+      <option value="warning" {% if niveau_filtre == 'warning' %}selected{% endif %}>Avertissement</option>
+      <option value="error" {% if niveau_filtre == 'error' %}selected{% endif %}>Erreur</option>
+      <option value="critical" {% if niveau_filtre == 'critical' %}selected{% endif %}>Critique</option>
+    </select>
+  </div>
+  <div>
+    <label class="form-label" for="categorie">Catégorie</label>
+    <select class="form-select" id="categorie" name="categorie">
+      <option value="">Toutes</option>
+      {% for c in categories %}<option value="{{ c }}" {% if c == categorie_filtre %}selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+  </div>
+  <button class="btn btn-success" type="submit"><i class="bi bi-funnel"></i> Filtrer</button>
+  <a class="btn btn-outline-secondary" href="{% url 'env_journaux' %}"><i class="bi bi-arrow-counterclockwise"></i> Réinitialiser</a>
+  <span class="ms-auto text-muted small">{{ page.paginator.count }} événement(s)</span>
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Date</th><th>Niveau</th><th>Catégorie</th><th>Message</th><th>Capteur</th><th>Utilisateur</th></tr></thead>
+      <tbody>
+      {% for j in page %}
+        <tr>
+          <td class="text-muted small">{{ j.date|date:'d/m/Y H:i:s' }}</td>
+          <td>
+            {% if j.niveau == 'critical' %}<span class="badge badge-danger-soft">Critique</span>
+            {% elif j.niveau == 'error' %}<span class="badge badge-danger-soft">Erreur</span>
+            {% elif j.niveau == 'warning' %}<span class="badge badge-warning-soft">Avertissement</span>
+            {% else %}<span class="badge badge-info-soft">Information</span>{% endif %}
+          </td>
+          <td><span class="badge badge-soft">{{ j.categorie }}</span></td>
+          <td>{{ j.message }}</td>
+          <td class="text-muted small">{{ j.capteur.nom|default:'—' }}</td>
+          <td class="text-muted small">{{ j.utilisateur.nom|default:'Système' }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6"><div class="empty-state"><i class="bi bi-journal"></i>Aucun journal pour ce filtre.</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if page.has_other_pages %}
+<nav class="mt-3"><ul class="pagination justify-content-center">
+  {% if page.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page.previous_page_number }}&niveau={{ niveau_filtre }}&categorie={{ categorie_filtre }}">Précédent</a></li>{% endif %}
+  <li class="page-item disabled"><span class="page-link">Page {{ page.number }} / {{ page.paginator.num_pages }}</span></li>
+  {% if page.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page.next_page_number }}&niveau={{ niveau_filtre }}&categorie={{ categorie_filtre }}">Suivant</a></li>{% endif %}
+</ul></nav>
+{% endif %}
+{% endblock %}

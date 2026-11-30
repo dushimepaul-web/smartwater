@@ -55,6 +55,45 @@ python manage.py runserver 0.0.0.0:8000
 
 La clé d'API de chaque capteur se trouve dans **Réservoirs → Modifier**.
 
+## 🌍 Smart Environment (plateforme environnementale simulée)
+
+La plateforme **Smart Environment** complète SmartWater avec **6 modules** (qualité de l'air, climat,
+niveau d'eau, qualité de l'eau, météorologie, sécurité), **3 stations**, **44 capteurs virtuels**,
+des scénarios et des alertes. Toutes les mesures sont marquées `SIMULATED` (les vraies mesures
+matérielles restent `REAL`).
+
+```bat
+python manage.py migrate
+python manage.py init_environnement          # 6 modules, 44 capteurs, 10 scénarios, règles, 24 h d'historique
+python manage.py runserver 0.0.0.0:8000
+```
+
+Ouvrez **http://127.0.0.1:8000/env/** (même compte administrateur). Le moteur de simulation doit
+tourner en continu, indépendamment du navigateur :
+
+```bat
+python manage.py moteur_virtuel              # boucle serveur ; Ctrl+C pour arrêter
+python manage.py moteur_virtuel --une-fois   # un seul cycle (test)
+```
+
+| Page | URL |
+|---|---|
+| Dashboard environnemental | `/env/` |
+| Modules | `/env/modules/<code>/` (`air`, `climat`, `eau_niveau`, `eau_qualite`, `meteo`, `securite`) |
+| Centre de contrôle (admin) | `/env/controle/` |
+| Scénarios | `/env/scenarios/` |
+| Capteurs | `/env/capteurs/` |
+| Alertes | `/env/alertes/` |
+| Cartographie | `/env/carte/` |
+| Journaux (admin) | `/env/journaux/` |
+
+API (`/env/api/`, session ou HTTP Basic) : `dashboard/`, `modules/`, `modules/<code>/`, `series/`,
+`control/` (admin), `capteurs/`, `alertes/`, `scenarios/`, `stations/`, `carte/`, `journaux/`.
+Ingestion matérielle : `POST /env/api/mesures/` avec l'en-tête `X-API-Key`.
+
+MQTT : les capteurs publient sur `smartwater/capteurs/env/<id_ou_code>/mesure` (préfixe réglable
+avec `MQTT_TOPIC_PREFIXE`). Écoute : `python manage.py mqtt_env_listener`.
+
 ## Base de données
 
 | Table | Champs principaux |
@@ -154,37 +193,6 @@ Le téléphone reçoit alors toutes les alertes :
 ⚠️ Sur ntfy.sh, toute personne qui connaît le nom du sujet peut lire les messages : gardez-le secret.
 Pour plus de confidentialité, vous pouvez installer votre propre serveur ntfy et renseigner `NTFY_SERVEUR` et `NTFY_TOKEN`.
 
-## Copie vers ThingSpeak (facultatif)
-
-[ThingSpeak](https://thingspeak.mathworks.com) est un service IoT gratuit pour les petits projets non commerciaux. SmartWater peut y recopier chaque mesure : vous obtenez des graphiques en ligne et une copie de secours.
-
-1. Créez un compte, puis un **canal** (Channels → New Channel) avec trois champs : `Field 1` = Niveau (%), `Field 2` = Distance (cm), `Field 3` = Volume (L).
-2. Notez le **Channel ID** et, dans l'onglet *API Keys*, la **Write API Key**. Si le canal est privé, notez aussi la **Read API Key**.
-3. Dans SmartWater, ouvrez **Paramètres → ThingSpeak** (pour le réservoir choisi), saisissez ces valeurs, puis cliquez sur **Enregistrer**, puis sur **Tester**.
-
-Vous pouvez aussi tout faire en ligne de commande. Les clés sont demandées au clavier et ne s'affichent pas :
-
-```bat
-python manage.py configurer_thingspeak --canal 3597819 --test
-```
-
-En Docker : `docker compose exec web python manage.py configurer_thingspeak --canal 3597819 --test`.
-
-Le comportement :
-- chaque mesure reçue est recopiée, au plus une fois toutes les 20 s (15 s minimum : c'est la limite de l'offre gratuite, 3 millions de messages par an) ;
-- les clés sont chiffrées dans la base (table `thingspeak`) ;
-- une panne de ThingSpeak ne bloque jamais la réception des mesures.
-
-**Secours si le serveur tombe :**
-1. Dans le firmware ESP32, décommentez `#define THINGSPEAK_DIRECT` et renseignez `TS_WRITE_KEY` et `HAUTEUR_CM`. L'ESP32 enverra aussi ses mesures directement à ThingSpeak.
-2. Une fois le serveur revenu, cliquez sur **Paramètres → ThingSpeak → Récupérer les mesures manquantes**, ou lancez :
-
-```bat
-python manage.py importer_thingspeak --heures 24
-```
-
-Les doublons sont ignorés.
-
 ## Tests
 
 ```bat
@@ -220,7 +228,9 @@ ESP32 ──MQTT (1883, mot de passe)──► mqtt : Mosquitto ──► mqtt_l
 | `db` | MySQL 8.4. Les données sont gardées dans le volume `db_data`. |
 | `web` | L'application Django (gunicorn). Les migrations s'appliquent toutes seules au démarrage. |
 | `mqtt` | Le broker Mosquitto. Il exige un identifiant et un mot de passe. |
-| `mqtt_listener` | Reçoit les mesures MQTT et les enregistre. |
+| `mqtt_listener` | Reçoit les mesures MQTT SmartWater et les enregistre. |
+| `mqtt_env_listener` | Reçoit les mesures MQTT Smart Environment (`smartwater/capteurs/env/...`). |
+| `virtual_engine` | Fait tourner les capteurs virtuels Smart Environment en continu. |
 | `caddy` | Le serveur web public : il obtient et renouvelle le certificat HTTPS tout seul. |
 
 ## Prérequis
@@ -370,9 +380,7 @@ crontab -e                                   # sauvegarde automatique chaque nui
 0 2 * * * cd /opt/smartwater && ./docker/sauvegarde.sh >> sauvegardes/journal.log 2>&1
 ```
 
-Si l'ESP32 envoie aussi directement à ThingSpeak, vous pouvez récupérer automatiquement chaque heure les mesures manquantes (`crontab -e`) :
 ```bash
-0 * * * * cd /opt/smartwater && docker compose exec -T web python manage.py importer_thingspeak --heures 2
 ```
 
 Pour restaurer une sauvegarde :

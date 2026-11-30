@@ -1,0 +1,135 @@
+{% extends 'environnement/base.html' %}
+{% block title %}Centre de contrôle{% endblock %}
+{% block page_title %}Centre de contrôle des capteurs virtuels{% endblock %}
+{% block eyebrow %}Exploitation · simulation{% endblock %}
+
+{% block content %}
+<div id="control-page">
+  <div class="row g-3 mb-4">
+    <div class="col-lg-8">
+      <div class="card h-100">
+        <div class="card-header justify-content-between">
+          <span><i class="bi bi-play-circle"></i> Session de simulation</span>
+          <span id="session-state" data-etat="{{ session.etat|default:'' }}">
+            {% if session %}<span class="badge text-bg-success">{{ session.get_etat_display }}</span>{% else %}<span class="badge text-bg-secondary">Arrêtée</span>{% endif %}
+          </span>
+        </div>
+        <div class="card-body">
+          {% if session %}
+            <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+              <div class="kpi-icon" style="background: var(--brand-soft); color: var(--brand)"><i class="bi bi-diagram-3"></i></div>
+              <div class="flex-grow-1">
+                <div class="fw-bold fs-5">{{ session.scenario.nom }}</div>
+                <div class="text-muted small">{{ session.scenario.description }}</div>
+              </div>
+              <div class="stat-strip">
+                <div class="stat-pill"><span class="text-muted">Intervalle</span><strong>{{ session.intervalle_s }} s</strong></div>
+                <div class="stat-pill"><span class="text-muted">Durée</span><strong>{{ session.duree_ecoulee_s }} s</strong></div>
+              </div>
+            </div>
+            {% if session.progression is not None %}
+              <div class="progress mb-3" style="height: 8px"><div class="progress-bar bg-success" style="width: {{ session.progression }}%">{{ session.progression }}%</div></div>
+            {% endif %}
+            <div class="d-flex flex-wrap gap-2">
+              {% if session.etat == 'en_cours' %}
+                <form method="post">{% csrf_token %}<input type="hidden" name="action" value="pause">
+                  <button class="btn btn-warning" type="submit"><i class="bi bi-pause-fill"></i> Pause</button></form>
+              {% elif session.etat == 'en_pause' %}
+                <form method="post">{% csrf_token %}<input type="hidden" name="action" value="resume">
+                  <button class="btn btn-success" type="submit"><i class="bi bi-play-fill"></i> Reprendre</button></form>
+              {% endif %}
+              <form method="post">{% csrf_token %}<input type="hidden" name="action" value="restart">
+                <button class="btn btn-outline-success" type="submit"><i class="bi bi-arrow-clockwise"></i> Redémarrer</button></form>
+              <form method="post" data-confirm="Arrêter la simulation en cours ?">{% csrf_token %}<input type="hidden" name="action" value="stop">
+                <button class="btn btn-outline-danger" type="submit"><i class="bi bi-stop-fill"></i> Arrêter</button></form>
+            </div>
+          {% else %}
+            <div class="empty-state"><i class="bi bi-pause-circle"></i>Aucune session active. Choisissez un scénario pour démarrer les capteurs virtuels.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card h-100">
+        <div class="card-header"><i class="bi bi-lightning-charge"></i> Démarrer un scénario</div>
+        <div class="card-body">
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="start">
+            <div class="mb-3">
+              <label class="form-label" for="scenario">Scénario</label>
+              <select class="form-select" id="scenario" name="scenario">
+                {% for sc in scenarios %}<option value="{{ sc.code }}">{{ sc.nom }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="intervalle">Intervalle entre cycles (s)</label>
+              <input class="form-control" id="intervalle" type="number" name="intervalle" value="10" min="2" max="3600">
+            </div>
+            <button class="btn btn-success w-100" type="submit"><i class="bi bi-play-fill"></i> Démarrer</button>
+          </form>
+          <hr>
+          <p class="text-muted small mb-0">
+            <i class="bi bi-terminal"></i> Le moteur doit tourner côté serveur :
+            <code>python manage.py moteur_virtuel</code>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-xl-8">
+      <div class="card">
+        <div class="card-header"><i class="bi bi-cpu"></i> Capteurs et contrôles individuels</div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Capteur</th><th>Module</th><th>État</th><th>Valeur</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+            {% for c in capteurs %}
+              <tr>
+                <td><div class="fw-semibold">{{ c.nom }}</div><div class="text-muted small">{{ c.code }} · {{ c.station.nom }}</div></td>
+                <td><span class="badge badge-soft">{{ c.module.nom }}</span></td>
+                <td>
+                  {% if c.etat == 'panne' %}<span class="badge badge-danger-soft">En panne</span>
+                  {% elif c.etat == 'actif' %}<span class="badge badge-info-soft">Actif</span>
+                  {% else %}<span class="badge badge-warning-soft">Inactif</span>{% endif %}
+                </td>
+                <td><strong>{% if c.valeur_actuelle is not None %}{{ c.valeur_actuelle|floatformat:1 }} {{ c.unite }}{% else %}—{% endif %}</strong></td>
+                <td class="text-end">
+                  <form method="post" action="{% url 'env_capteurs' %}" class="d-inline">{% csrf_token %}
+                    <input type="hidden" name="capteur" value="{{ c.pk }}"><input type="hidden" name="action" value="basculer">
+                    <button class="btn btn-sm btn-outline-secondary" type="submit" title="Activer / désactiver"><i class="bi bi-power"></i></button>
+                  </form>
+                  <form method="post" action="{% url 'env_capteurs' %}" class="d-inline">{% csrf_token %}
+                    <input type="hidden" name="capteur" value="{{ c.pk }}"><input type="hidden" name="action" value="mesurer">
+                    <button class="btn btn-sm btn-outline-success" type="submit" title="Générer une mesure"><i class="bi bi-activity"></i></button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-4">
+      <div class="card">
+        <div class="card-header"><i class="bi bi-journal-text"></i> Journal du moteur</div>
+        <div class="card-body">
+          <div class="timeline">
+            {% for j in journaux %}
+              <div class="timeline-item">
+                <div class="d-flex justify-content-between"><strong>{{ j.categorie|capfirst }}</strong><span class="text-muted">{{ j.date|date:'H:i:s' }}</span></div>
+                <div class="text-muted">{{ j.message }}</div>
+              </div>
+            {% empty %}
+              <div class="empty-state"><i class="bi bi-journal"></i>Aucun événement pour l'instant.</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

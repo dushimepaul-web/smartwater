@@ -1,0 +1,131 @@
+{% extends 'environnement/base.html' %}
+{% load static %}
+{% block title %}{{ contexte.module.nom }}{% endblock %}
+{% block page_title %}{{ contexte.module.nom }}{% endblock %}
+{% block eyebrow %}Module environnemental{% endblock %}
+
+{% block content %}
+<div class="module-hero mb-4" style="--mc: {{ contexte.module.couleur }}">
+  <div class="d-flex align-items-center gap-3">
+    <div class="hero-icon"><i class="bi {{ contexte.module.icone }}"></i></div>
+    <div class="flex-grow-1">
+      <h2>{{ contexte.module.nom }}</h2>
+      <p>{{ contexte.module.description }} · {{ contexte.capteurs|length }} capteurs · données SIMULATED</p>
+    </div>
+    <form method="get" class="d-flex gap-2 align-items-center">
+      <select name="periode" class="form-select form-select-sm" onchange="this.form.submit()">
+        {% for code, libelle in periodes.items %}<option value="{{ code }}" {% if code == contexte.periode %}selected{% endif %}>{{ libelle }}</option>{% endfor %}
+      </select>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  {% for v in contexte.valeurs %}
+    <div class="col-6 col-xl-3">
+      <div class="kpi h-100">
+        <div class="kpi-icon" style="background: color-mix(in srgb, {{ contexte.module.couleur }} 14%, transparent); color: {{ contexte.module.couleur }}"><i class="bi {{ v.icone }}"></i></div>
+        <div class="flex-grow-1">
+          <div class="kpi-value">{% if v.valeur is not None %}{{ v.valeur|floatformat:1 }} <small class="fs-6 text-muted">{{ v.unite }}</small>{% else %}—{% endif %}</div>
+          <div class="kpi-label">{{ v.nom }}</div>
+          <span class="state-badge state-{{ v.etat }} mt-1">{{ v.etat|capfirst }}</span>
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="col-12"><div class="card"><div class="card-body empty-state"><i class="bi bi-cpu"></i>Aucune valeur disponible pour ce module.</div></div></div>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-4">
+  {% for s in contexte.series %}
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-header justify-content-between">
+          <span><i class="bi bi-graph-up"></i> {{ s.nom }}</span>
+          <span class="badge badge-soft">{{ s.unite }}</span>
+        </div>
+        <div class="card-body">
+          <div class="chart-box"><canvas data-series="{{ s.type }}" data-capteur="{{ s.capteur.pk }}" data-periode="{{ contexte.periode }}"></canvas></div>
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="col-12"><div class="card"><div class="card-body empty-state"><i class="bi bi-graph-up"></i>Pas encore de série de mesures.</div></div></div>
+  {% endfor %}
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-cpu"></i> Capteurs du module</div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Capteur</th><th>Station</th><th>Source</th><th>État</th><th>Dernière valeur</th><th>Communication</th></tr></thead>
+          <tbody>
+          {% for c in contexte.capteurs %}
+            <tr>
+              <td><div class="fw-semibold">{{ c.nom }}</div><div class="text-muted small">{{ c.code }}</div></td>
+              <td>{{ c.station.nom }}</td>
+              <td><span class="badge badge-soft">{{ c.get_source_display }}</span></td>
+              <td>
+                {% if c.etat == 'panne' %}<span class="badge badge-danger-soft">En panne</span>
+                {% elif c.statut_reel == 'actif' %}<span class="badge badge-info-soft">En ligne</span>
+                {% else %}<span class="badge badge-warning-soft">Hors ligne</span>{% endif %}
+              </td>
+              <td><strong>{% if c.valeur_actuelle is not None %}{{ c.valeur_actuelle|floatformat:1 }} {{ c.unite }}{% else %}—{% endif %}</strong></td>
+              <td class="text-muted small">{{ c.derniere_transmission|date:'d/m/Y H:i:s'|default:'Jamais' }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6"><div class="empty-state"><i class="bi bi-cpu"></i>Aucun capteur pour ce module.</div></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-bell"></i> Alertes du module</div>
+      <div class="card-body py-2">
+        {% for a in contexte.alertes %}
+          <div class="alert-row">
+            <span class="alert-dot {{ a.niveau }}"></span>
+            <div class="flex-grow-1">
+              <div class="fw-semibold small">{{ a.message }}</div>
+              <div class="text-muted" style="font-size:.7rem">{{ a.date_alerte|date:'d/m/Y H:i' }} · {{ a.get_statut_display }}</div>
+            </div>
+          </div>
+        {% empty %}
+          <div class="empty-state"><i class="bi bi-shield-check"></i>Aucune alerte pour ce module.</div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><i class="bi bi-diagram-3"></i> Scénarios liés</div>
+      <div class="card-body">
+        {% for sc in contexte.scenarios %}
+          <div class="d-flex align-items-start gap-2 mb-3">
+            <i class="bi bi-lightning-charge text-warning"></i>
+            <div class="flex-grow-1">
+              <div class="fw-semibold small">{{ sc.nom }}</div>
+              <div class="text-muted" style="font-size:.72rem">{{ sc.description }}</div>
+            </div>
+            {% if user.est_admin %}
+            <form method="post" action="{% url 'env_scenarios' %}">{% csrf_token %}
+              <input type="hidden" name="scenario" value="{{ sc.code }}">
+              <input type="hidden" name="intervalle" value="10">
+              <button class="btn btn-sm btn-outline-success" type="submit"><i class="bi bi-play-fill"></i></button>
+            </form>
+            {% endif %}
+          </div>
+        {% empty %}
+          <div class="text-muted small">Scénario global disponible depuis le centre de contrôle.</div>
+        {% endfor %}
+        <a class="btn btn-success w-100 mt-2" href="{% url 'env_scenarios' %}"><i class="bi bi-play-circle"></i> Gérer les scénarios</a>
+      </div>
+    </div>
+  </div>
+</div>
+{{ series_json|json_script:"series-data" }}
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends 'environnement/base.html' %}
+{% block title %}Cartographie{% endblock %}
+{% block page_title %}Cartographie des stations{% endblock %}
+{% block eyebrow %}Exploitation · stations simulées{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card">
+      <div class="card-header justify-content-between">
+        <span><i class="bi bi-geo-alt"></i> Stations environnementales</span>
+        <span class="badge badge-warning-soft"><i class="bi bi-info-circle"></i> Coordonnées fictives</span>
+      </div>
+      <div class="card-body p-2"><div id="map"></div></div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-broadcast-pin"></i> {{ donnees_carte|length }} station(s)</div>
+      <div class="card-body map-side">
+        {% for st in donnees_carte %}
+          <div class="station-item">
+            <div class="si-top">
+              <span class="si-name">{{ st.nom }}</span>
+              {% if st.alerte_critique %}<span class="state-badge state-critique">Critique</span>
+              {% elif st.nb_alertes %}<span class="state-badge state-avertissement">{{ st.nb_alertes }} alerte(s)</span>
+              {% else %}<span class="state-badge state-normal">Normal</span>{% endif %}
+            </div>
+            <div class="si-meta">{{ st.emplacement }} · {{ st.ville }} {% if st.est_fictif %}(fictif){% endif %}</div>
+            <div class="d-flex justify-content-between mt-2 small">
+              <span><i class="bi bi-cpu"></i> {{ st.nb_actifs }}/{{ st.nb_capteurs }} actifs</span>
+              <span class="text-muted">{{ st.latitude }}, {{ st.longitude }}</span>
+            </div>
+            {% if st.dernieres %}
+            <div class="mt-2 d-flex flex-wrap gap-1">
+              {% for d in st.dernieres %}<span class="badge badge-soft">{{ d.nom|truncatechars:18 }} : {{ d.valeur|floatformat:1 }} {{ d.unite }}</span>{% endfor %}
+            </div>
+            {% endif %}
+          </div>
+        {% empty %}
+          <div class="empty-state"><i class="bi bi-geo-alt"></i>Aucune station. Lancez l'initialisation.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{{ donnees_carte|json_script:"carte-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  const stations = JSON.parse(document.getElementById('carte-data').textContent);
+  if (!window.L || !stations.length) return;
+  const map = L.map('map').setView([-3.39, 29.36], 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap · coordonnées de démonstration fictives'
+  }).addTo(map);
+  const groupe = [];
+  stations.forEach(function (st) {
+    if (st.latitude === null || st.longitude === null) return;
+    const couleur = st.alerte_critique ? '#dc3545' : (st.nb_alertes ? '#f0a020' : '#21a86b');
+    const marqueur = L.circleMarker([st.latitude, st.longitude], {
+      radius: 13, color: '#fff', weight: 3, fillColor: couleur, fillOpacity: 1
+    }).addTo(map);
+    const mesures = (st.dernieres || []).map(function (d) {
+      return '<div>' + d.nom + ' : <strong>' + (d.valeur === null ? '—' : d.valeur) + ' ' + d.unite + '</strong></div>';
+    }).join('');
+    marqueur.bindPopup(
+      '<div class="fw-bold mb-1">' + st.nom + '</div>' +
+      '<div class="text-muted small mb-1">' + st.emplacement + ' · ' + st.ville + '</div>' +
+      '<div class="small mb-1">' + st.nb_actifs + '/' + st.nb_capteurs + ' capteurs actifs · ' + st.nb_alertes + ' alerte(s)</div>' +
+      mesures
+    );
+    groupe.push(marqueur);
+  });
+  if (groupe.length) map.fitBounds(L.featureGroup(groupe).getBounds().pad(0.25));
+})();
+</script>
+{% endblock %}

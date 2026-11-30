@@ -8,6 +8,7 @@
 <aside class="sidebar"><div class="brand"><img src="{% static 'img/logo.svg' %}" alt="">SmartWater IoT</div>
 <nav>
 <a href="{% url 'dashboard' %}" class="{% if vue == 'dashboard' %}active{% endif %}"><svg class="i"><use href="#i-home"/></svg>Tableau de bord</a>
+<a href="{% url 'env_dashboard' %}"><svg class="i"><use href="#i-gear"/></svg>Smart Environment</a>
 <a href="{% url 'reservoirs' %}" class="{% if vue|slice:':9' == 'reservoir' %}active{% endif %}"><svg class="i"><use href="#i-tank"/></svg>Réservoirs</a>
 <a href="{% url 'historique' %}" class="{% if vue|slice:':10' == 'historique' %}active{% endif %}"><svg class="i"><use href="#i-hist"/></svg>Historique</a>
 <a href="{% url 'alertes' %}" class="{% if vue|slice:':6' == 'alerte' %}active{% endif %}"><svg class="i"><use href="#i-bell"/></svg>Alertes{% if nb_alertes_non_lues %}<span class="count">{{ nb_alertes_non_lues }}</span>{% endif %}</a>

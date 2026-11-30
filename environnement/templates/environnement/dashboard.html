@@ -1,0 +1,159 @@
+{% extends 'environnement/base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard général{% endblock %}
+{% block eyebrow %}Smart Environment{% endblock %}
+
+{% block content %}
+<div id="env-dashboard">
+  <div class="banner {% if resume.etat_global == 'critique' %}danger{% elif resume.etat_global == 'avertissement' %}warning{% endif %} mb-4">
+    <i class="bi {% if resume.etat_global == 'normal' %}bi-check-circle{% elif resume.etat_global == 'critique' %}bi-exclamation-octagon{% else %}bi-exclamation-triangle{% endif %}"></i>
+    <div class="flex-grow-1">
+      <h2>
+        {% if resume.etat_global == 'normal' %}Environnement sous contrôle
+        {% elif resume.etat_global == 'critique' %}Situation critique détectée
+        {% else %}Points de vigilance détectés{% endif %}
+      </h2>
+      <p>
+        {{ resume.nb_stations_actives }}/{{ resume.nb_stations }} stations actives ·
+        {{ resume.nb_capteurs_actifs }}/{{ resume.nb_capteurs }} capteurs en ligne ·
+        {{ resume.nb_alertes_critiques }} alerte(s) critique(s) ouverte(s).
+        {% if session %}Scénario en cours : {{ session.scenario.nom }}.{% else %}Aucune simulation active.{% endif %}
+      </p>
+    </div>
+    <a class="btn btn-light" href="{% url 'env_controle' %}"><i class="bi bi-sliders"></i> Centre de contrôle</a>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+      <div class="kpi">
+        <div class="kpi-icon"><i class="bi bi-geo-alt"></i></div>
+        <div><div class="kpi-value" data-k="nb_stations">{{ resume.nb_stations }}</div><div class="kpi-label">Stations simulées</div></div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="kpi">
+        <div class="kpi-icon blue"><i class="bi bi-cpu"></i></div>
+        <div><div class="kpi-value" data-k="nb_capteurs_actifs">{{ resume.nb_capteurs_actifs }} / {{ resume.nb_capteurs }}</div><div class="kpi-label">Capteurs en ligne</div></div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="kpi">
+        <div class="kpi-icon red"><i class="bi bi-exclamation-octagon"></i></div>
+        <div><div class="kpi-value" data-k="nb_alertes_critiques">{{ resume.nb_alertes_critiques }}</div><div class="kpi-label">Alertes critiques</div></div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="kpi">
+        <div class="kpi-icon orange"><i class="bi bi-bell"></i></div>
+        <div><div class="kpi-value" data-k="nb_alertes_nouvelles">{{ resume.nb_alertes_nouvelles }}</div><div class="kpi-label">Nouvelles alertes</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+      <h2 class="section-title">Les six modules environnementaux</h2>
+      <p class="section-sub">Mesures générées par le moteur de capteurs virtuels · source SIMULATED</p>
+    </div>
+    <span class="text-muted small">Dernière actualisation : <span data-last-refresh>—</span></span>
+  </div>
+
+  <div class="row g-3 mb-4">
+    {% for entree in resume.modules %}
+      {% with m=entree.module %}
+      <div class="col-md-6 col-xl-4">
+        <div class="card module-card h-100" style="--mc: {{ m.couleur }}">
+          <div class="module-top">
+            <div class="module-icon"><i class="bi {{ m.icone }}"></i></div>
+            <div class="flex-grow-1">
+              <div class="module-name">{{ m.nom }}</div>
+              <div class="module-code">{{ m.code }}</div>
+            </div>
+            <span class="state-badge state-{{ entree.etat }}" data-etat-module="{{ m.code }}">{{ entree.etat|capfirst }}</span>
+          </div>
+          <div class="module-values">
+            {% for v in entree.valeurs|slice:":3" %}
+              <div class="module-value">
+                <span class="mv-label">{{ v.nom }}</span>
+                <span class="mv-value" data-module="{{ m.code }}" data-v="{{ v.code }}">
+                  {% if v.valeur is not None %}{{ v.valeur|floatformat:1 }} {{ v.unite }}{% else %}—{% endif %}
+                </span>
+              </div>
+            {% empty %}
+              <div class="empty-state py-3"><i class="bi bi-cpu"></i>Aucune mesure disponible</div>
+            {% endfor %}
+          </div>
+          <div class="module-foot">
+            <span><i class="bi bi-cpu"></i> {{ entree.nb_actifs }}/{{ entree.nb_capteurs }} actifs</span>
+            <span class="{% if entree.alertes %}text-danger fw-bold{% endif %}"><i class="bi bi-bell"></i> {{ entree.alertes }} alerte(s)</span>
+            <a href="{% url 'env_module' m.code %}" class="fw-bold">Ouvrir <i class="bi bi-arrow-right"></i></a>
+          </div>
+        </div>
+      </div>
+      {% endwith %}
+    {% endfor %}
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-lg-5">
+      <div class="card h-100">
+        <div class="card-header"><i class="bi bi-pie-chart"></i> État des capteurs</div>
+        <div class="card-body"><div class="chart-box"><canvas id="chart-etats"></canvas></div></div>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="card h-100">
+        <div class="card-header"><i class="bi bi-bar-chart"></i> Alertes ouvertes par module</div>
+        <div class="card-body"><div class="chart-box"><canvas id="chart-alertes-modules"></canvas></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="card h-100">
+        <div class="card-header justify-content-between">
+          <span><i class="bi bi-bell"></i> Dernières alertes</span>
+          <a class="btn btn-sm btn-outline-success" href="{% url 'env_alertes' %}">Tout voir</a>
+        </div>
+        <div class="card-body py-2">
+          {% for a in resume.dernieres_alertes %}
+            <div class="alert-row">
+              <span class="alert-dot {{ a.niveau }}"></span>
+              <div class="flex-grow-1">
+                <div class="fw-semibold">{{ a.message }}</div>
+                <div class="text-muted small">{{ a.module.nom|default:'Système' }} · {{ a.date_alerte|date:'d/m/Y H:i' }}</div>
+              </div>
+              <span class="badge badge-{{ a.couleur }}-soft align-self-start">{{ a.get_niveau_display }}</span>
+            </div>
+          {% empty %}
+            <div class="empty-state"><i class="bi bi-shield-check"></i>Aucune alerte ouverte</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card h-100">
+        <div class="card-header"><i class="bi bi-play-circle"></i> Session de simulation</div>
+        <div class="card-body">
+          {% if session %}
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <span class="badge text-bg-success">{{ session.get_etat_display }}</span>
+              <span class="fw-bold">{{ session.scenario.nom }}</span>
+            </div>
+            <p class="text-muted small mb-3">{{ session.scenario.description }}</p>
+            <div class="d-flex justify-content-between small mb-1"><span>Intervalle</span><strong>{{ session.intervalle_s }} s</strong></div>
+            <div class="d-flex justify-content-between small mb-1"><span>Démarrée</span><strong>{{ session.date_debut|date:'d/m/Y H:i' }}</strong></div>
+            <div class="d-flex justify-content-between small mb-3"><span>Durée</span><strong>{{ session.duree_ecoulee_s }} s</strong></div>
+            <a class="btn btn-success w-100" href="{% url 'env_controle' %}"><i class="bi bi-sliders"></i> Gérer la simulation</a>
+          {% else %}
+            <div class="empty-state"><i class="bi bi-pause-circle"></i>Aucune simulation active.<br>Démarrez un scénario pour alimenter les capteurs virtuels.</div>
+            <a class="btn btn-success w-100" href="{% url 'env_scenarios' %}"><i class="bi bi-play-fill"></i> Lancer un scénario</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{ dashboard_json|json_script:"dashboard-data" }}
+{% endblock %}

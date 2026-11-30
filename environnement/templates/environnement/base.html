@@ -1,0 +1,116 @@
+{% load static %}<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}Dashboard{% endblock %} – Smart Environment</title>
+  <link rel="icon" href="{% static 'img/logo.svg' %}">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'env/css/env.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span class="brand-icon"><i class="bi bi-globe-americas"></i></span>
+      <span><strong>Smart</strong> Environment<small>IoT simulated platform</small></span>
+    </div>
+    <div class="side-section">Surveillance</div>
+    <nav class="side-nav">
+      <a href="{% url 'env_dashboard' %}" class="{% if request.resolver_match.url_name == 'env_dashboard' %}active{% endif %}">
+        <i class="bi bi-grid-1x2"></i> Dashboard</a>
+      <a href="{% url 'env_module' 'air' %}" class="{% if request.resolver_match.kwargs.code == 'air' %}active{% endif %}">
+        <i class="bi bi-wind"></i> Qualité de l'air</a>
+      <a href="{% url 'env_module' 'climat' %}" class="{% if request.resolver_match.kwargs.code == 'climat' %}active{% endif %}">
+        <i class="bi bi-thermometer-half"></i> Climat</a>
+      <a href="{% url 'env_module' 'eau_niveau' %}" class="{% if request.resolver_match.kwargs.code == 'eau_niveau' %}active{% endif %}">
+        <i class="bi bi-droplet"></i> Niveau d'eau</a>
+      <a href="{% url 'env_module' 'eau_qualite' %}" class="{% if request.resolver_match.kwargs.code == 'eau_qualite' %}active{% endif %}">
+        <i class="bi bi-droplet-half"></i> Qualité de l'eau</a>
+      <a href="{% url 'env_module' 'meteo' %}" class="{% if request.resolver_match.kwargs.code == 'meteo' %}active{% endif %}">
+        <i class="bi bi-cloud-sun"></i> Météorologie</a>
+      <a href="{% url 'env_module' 'securite' %}" class="{% if request.resolver_match.kwargs.code == 'securite' %}active{% endif %}">
+        <i class="bi bi-shield-exclamation"></i> Sécurité</a>
+    </nav>
+    <div class="side-section">Exploitation</div>
+    <nav class="side-nav">
+      <a href="{% url 'env_controle' %}" class="{% if request.resolver_match.url_name == 'env_controle' %}active{% endif %}">
+        <i class="bi bi-sliders"></i> Centre de contrôle</a>
+      <a href="{% url 'env_scenarios' %}" class="{% if request.resolver_match.url_name == 'env_scenarios' %}active{% endif %}">
+        <i class="bi bi-diagram-3"></i> Scénarios</a>
+      <a href="{% url 'env_capteurs' %}" class="{% if request.resolver_match.url_name == 'env_capteurs' %}active{% endif %}">
+        <i class="bi bi-cpu"></i> Capteurs</a>
+      <a href="{% url 'env_alertes' %}" class="{% if request.resolver_match.url_name == 'env_alertes' %}active{% endif %}">
+        <i class="bi bi-bell"></i> Alertes</a>
+      <a href="{% url 'env_carte' %}" class="{% if request.resolver_match.url_name == 'env_carte' %}active{% endif %}">
+        <i class="bi bi-geo-alt"></i> Cartographie</a>
+      {% if user.est_admin %}
+      <a href="{% url 'env_journaux' %}" class="{% if request.resolver_match.url_name == 'env_journaux' %}active{% endif %}">
+        <i class="bi bi-journal-text"></i> Journaux</a>
+      {% endif %}
+    </nav>
+    <div class="side-foot">
+      <div class="sim-badge"><i class="bi bi-cpu"></i> Données <strong>SIMULATED</strong></div>
+      <a class="legacy-link" href="{% url 'dashboard' %}"><i class="bi bi-arrow-left-right"></i> SmartWater historique</a>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+        <button class="btn btn-sm btn-outline-light w-100" type="submit"><i class="bi bi-box-arrow-right"></i> Déconnexion</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <button class="btn btn-light icon-btn" id="sidebarToggle" type="button" aria-label="Menu">
+        <i class="bi bi-list"></i>
+      </button>
+      <div class="page-heading">
+        <span class="eyebrow">{% block eyebrow %}Smart Environment{% endblock %}</span>
+        <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+      </div>
+      <div class="top-actions">
+        <span class="live-pill"><span class="live-dot"></span> Temps réel</span>
+        {% if session %}
+          <span class="badge rounded-pill text-bg-success"><i class="bi bi-play-circle"></i> {{ session.scenario.nom }}</span>
+        {% else %}
+          <span class="badge rounded-pill text-bg-secondary"><i class="bi bi-pause-circle"></i> Simulation arrêtée</span>
+        {% endif %}
+        <button class="btn btn-light icon-btn" id="themeToggle" type="button" aria-label="Thème">
+          <i class="bi bi-moon-stars"></i>
+        </button>
+        <div class="user-chip">
+          <span class="avatar">{{ user.initiale }}</span>
+          <span class="d-none d-md-block">{{ user.nom }}<small>{{ user.role }}</small></span>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      {% if messages %}
+        <div class="mb-3">
+          {% for m in messages %}
+            <div class="alert alert-{{ m.tags|default:'info' }} alert-dismissible fade show" role="alert">
+              {{ m }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="app-footer">
+      <span>Smart Environment – plateforme IoT simulée. Les mesures sont générées par des capteurs virtuels et ne remplacent pas des appareils certifiés.</span>
+      <span class="ms-auto">Django • DRF • MQTT • MySQL</span>
+    </footer>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{% static 'env/js/env.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

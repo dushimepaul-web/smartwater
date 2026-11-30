@@ -1,0 +1,51 @@
+{% extends 'environnement/base.html' %}
+{% block title %}Scénarios{% endblock %}
+{% block page_title %}Scénarios de simulation{% endblock %}
+{% block eyebrow %}Exploitation · scénarios{% endblock %}
+
+{% block content %}
+<div class="banner mb-4">
+  <i class="bi bi-diagram-3"></i>
+  <div class="flex-grow-1">
+    <h2>Simulations environnementales scénarisées</h2>
+    <p>Chaque scénario modifie les mesures des capteurs virtuels concernés. Les données restent identifiées comme SIMULATED.</p>
+  </div>
+  {% if session %}<span class="badge text-bg-light">{{ session.scenario.nom }} en cours</span>{% endif %}
+</div>
+
+<div class="row g-3">
+  {% for sc in scenarios %}
+    <div class="col-md-6 col-xl-4">
+      <div class="card h-100">
+        <div class="card-body d-flex flex-column">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <div class="module-icon" style="--mc: {{ sc.module.couleur|default:'#147a4b' }}"><i class="bi {{ sc.module.icone|default:'bi-globe-americas' }}"></i></div>
+            <div>
+              <div class="fw-bold">{{ sc.nom }}</div>
+              <div class="text-muted small">{{ sc.module.nom|default:'Tous les modules' }}</div>
+            </div>
+            {% if sc.code == 'personnalise' %}<span class="badge badge-soft ms-auto">Custom</span>{% endif %}
+          </div>
+          <p class="text-muted small flex-grow-1">{{ sc.description }}</p>
+          <div class="d-flex align-items-center justify-content-between text-muted small mb-3">
+            <span><i class="bi bi-clock"></i> {% if sc.duree_s %}{{ sc.duree_s }} s{% else %}Illimité{% endif %}</span>
+            <span><i class="bi bi-cpu"></i> SIMULATED</span>
+          </div>
+          {% if user.est_admin %}
+          <form method="post" class="d-flex gap-2">
+            {% csrf_token %}
+            <input type="hidden" name="scenario" value="{{ sc.code }}">
+            <input class="form-control form-control-sm" type="number" name="intervalle" value="10" min="2" max="3600" style="max-width:90px" title="Intervalle en secondes">
+            <button class="btn btn-success flex-grow-1" type="submit"><i class="bi bi-play-fill"></i> Lancer</button>
+          </form>
+          {% else %}
+          <a class="btn btn-outline-success" href="{% url 'env_controle' %}"><i class="bi bi-sliders"></i> Voir le contrôle</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="col-12"><div class="card"><div class="card-body empty-state"><i class="bi bi-diagram-3"></i>Aucun scénario. Lancez <code>python manage.py init_environnement</code>.</div></div></div>
+  {% endfor %}
+</div>
+{% endblock %}
