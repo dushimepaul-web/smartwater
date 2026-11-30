@@ -36,8 +36,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    expose:
-      - "8000"
+    ports:
+      - "30003:8000"   # exposé sur l'hôte ; nginx fait le reverse proxy pour tele.nufotec.com
 
   mqtt:
     image: eclipse-mosquitto:2
@@ -70,6 +70,7 @@ services:
       mqtt:
         condition: service_started
 
+<<<<<<< HEAD
   virtual_engine:
     image: smartwater:latest
     restart: unless-stopped
@@ -118,6 +119,26 @@ services:
       - caddy_config:/config
     depends_on:
       - web
+=======
+  # Caddy est désactivé : nginx occupe déjà les ports 80/443 sur ce serveur.
+  # Le reverse proxy HTTPS de tele.nufotec.com est géré par nginx.
+  # caddy:
+  #   image: caddy:2
+  #   restart: unless-stopped
+  #   environment:
+  #     DOMAINE: ${DOMAINE}
+  #     EMAIL_LETSENCRYPT: ${EMAIL_LETSENCRYPT}
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #     - "443:443/udp"
+  #   volumes:
+  #     - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+  #     - caddy_data:/data
+  #     - caddy_config:/config
+  #   depends_on:
+  #     - web
+>>>>>>> 910f56fbc33272d7b80785a8f90b1c1b51133d90
 
 volumes:
   db_data:
