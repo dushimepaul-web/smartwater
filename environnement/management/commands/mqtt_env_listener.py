@@ -6,7 +6,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
 
 from environnement.models import CapteurEnvironnemental
-from environnement.services import enregistrer_mesure, journaliser
+from environnement.services import MesureDoublon, enregistrer_mesure, journaliser
 
 
 class Command(BaseCommand):
@@ -53,12 +53,15 @@ class Command(BaseCommand):
                     journaliser('mqtt', f'Clé invalide pour {capteur.code}', niveau='warning', capteur=capteur)
                     return
                 mesure, creees, _ = enregistrer_mesure(
-                    capteur, donnees.get('valeur'), source=CapteurEnvironnemental.REEL,
+                    capteur, donnees.get('valeur', donnees.get('value')), source=CapteurEnvironnemental.REEL,
                     meta={'transport': 'mqtt', 'topic': msg.topic},
+                    message_id=donnees.get('message_id'),
                 )
                 self.stdout.write(f'[{msg.topic}] {mesure.valeur} {mesure.unite}')
                 for alerte in creees:
                     journaliser('alerte', alerte.message, niveau=alerte.niveau, capteur=capteur)
+            except MesureDoublon as e:
+                self.stdout.write(f'[{msg.topic}] doublon ignoré : {e}')
             except CapteurEnvironnemental.DoesNotExist:
                 self.stderr.write(f'[{msg.topic}] capteur inconnu')
             except (ValueError, json.JSONDecodeError) as e:

@@ -3,7 +3,9 @@ import time
 
 from .analysis import evaluer_capteurs_hors_ligne, generer_valeur
 from .models import CapteurEnvironnemental
-from .scenarios import effets
+from django.db.models import Q
+
+from .scenarios import effets, types_api_simules
 from .services import arreter_session, enregistrer_mesure, journaliser, session_active
 
 log = logging.getLogger('environnement.engine')
@@ -12,6 +14,7 @@ PRIORITE_TYPES = {
     'niveau_eau': 0,
     'pm25': 1,
     'pm10': 2,
+    'pluie': 0,
     'aqi': 3,
     'volume_eau': 4,
     'distance_eau': 5,
@@ -49,10 +52,15 @@ class MoteurCapteursVirtuels:
         parametres.update(session.parametres or {})
         effet = effets(scenario.code, parametres)
         self._appliquer_pannes(session, effet)
+        # Capteurs simulés, plus les capteurs API (Open-Meteo) que le scénario prend en charge
+        # le temps de la session (pollution de l'air, fortes pluies...).
+        filtre_source = Q(source=CapteurEnvironnemental.SIMULE)
+        api_simules = types_api_simules(effet)
+        if api_simules:
+            filtre_source |= Q(source=CapteurEnvironnemental.API, type_capteur__code__in=api_simules)
         capteurs = list(
             CapteurEnvironnemental.objects.filter(
-                etat=CapteurEnvironnemental.ACTIF, station__statut='active',
-                source=CapteurEnvironnemental.SIMULE,
+                filtre_source, etat=CapteurEnvironnemental.ACTIF, station__statut='active',
             ).select_related('type_capteur', 'module', 'station')
         )
         capteurs.sort(key=lambda c: (PRIORITE_TYPES.get(c.type_capteur.code, 10), c.id_capteur))
@@ -61,6 +69,7 @@ class MoteurCapteursVirtuels:
             try:
                 mesure, creees, resolues = enregistrer_mesure(
                     capteur, generer_valeur(capteur, effet), session=session,
+                    source=CapteurEnvironnemental.SIMULE,
                     meta={'scenario': scenario.code},
                 )
                 mesures += 1

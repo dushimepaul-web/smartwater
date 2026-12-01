@@ -2,6 +2,8 @@
 
 Utilisé par l'API REST (ESP32 en HTTP), le client MQTT et le simulateur.
 """
+import logging
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -9,6 +11,8 @@ from alertes.models import Alerte
 from alertes.notifications import notifier_alerte
 
 from .models import Capteur, Mesure
+
+logger = logging.getLogger('reservoirs.services')
 
 
 class MesureInvalide(ValueError):
@@ -67,4 +71,15 @@ def enregistrer_mesure(capteur: Capteur, distance_cm, date=None):
 
     if alerte:
         transaction.on_commit(lambda: notifier_alerte(alerte))
+    _relayer_vers_environnement(mesure)
     return mesure, alerte
+
+
+def _relayer_vers_environnement(mesure):
+    """Recopie la mesure sur le module « Niveau d'eau » de Smart Environment (capteurs reliés)."""
+    try:
+        from environnement.pont_smartwater import relayer_mesure
+        with transaction.atomic():
+            relayer_mesure(mesure)
+    except Exception:  # le flux SmartWater ne doit jamais échouer à cause du pont
+        logger.exception('Relais Smart Environment impossible pour la mesure %s', mesure.pk)

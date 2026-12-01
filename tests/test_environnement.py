@@ -39,18 +39,18 @@ class BaseEnv(TestCase):
 class DonneesInitialesTests(BaseEnv):
     def test_modules_types_stations_et_capteurs(self):
         self.assertEqual(ModuleEnvironnemental.objects.count(), 4)
-        self.assertEqual(TypeCapteur.objects.count(), 16)
+        self.assertEqual(TypeCapteur.objects.count(), 17)
         self.assertEqual(StationEnvironnementale.objects.count(), 3)
-        self.assertEqual(CapteurEnvironnemental.objects.count(), 32)
-        self.assertEqual(ScenarioSimulation.objects.count(), 6)
-        self.assertEqual(self.nb_regles, 40)
+        self.assertEqual(CapteurEnvironnemental.objects.count(), 34)
+        self.assertEqual(ScenarioSimulation.objects.count(), 8)
+        self.assertEqual(self.nb_regles, 42)
         self.assertFalse(RegleAlerte.objects.filter(type_capteur__code='volume_eau').exists())
 
     def test_initialisation_idempotente(self):
         call_command('init_environnement', '--sans-historique', verbosity=0)
-        self.assertEqual(CapteurEnvironnemental.objects.count(), 32)
-        self.assertEqual(TypeCapteur.objects.count(), 16)
-        self.assertEqual(ScenarioSimulation.objects.count(), 6)
+        self.assertEqual(CapteurEnvironnemental.objects.count(), 34)
+        self.assertEqual(TypeCapteur.objects.count(), 17)
+        self.assertEqual(ScenarioSimulation.objects.count(), 8)
         self.assertEqual(RegleAlerte.objects.count(), self.nb_regles)
 
     def test_supprime_modules_obsoletes(self):
@@ -128,7 +128,7 @@ class ApiEnvironnementTests(BaseEnv):
         self.api.force_authenticate(self.user)
         reponse = self.api.get(reverse('env-api-dashboard'))
         self.assertEqual(reponse.status_code, 200)
-        self.assertEqual(reponse.json()['global']['nb_capteurs'], 32)
+        self.assertEqual(reponse.json()['global']['nb_capteurs'], 34)
         self.assertEqual(len(reponse.json()['modules']), 4)
 
     def test_module_et_series(self):
@@ -257,3 +257,133 @@ class PagesEnvironnementTests(BaseEnv):
         self.client.post(reverse('env_alertes'), {'alerte': alerte.pk, 'statut': 'resolue'})
         alerte.refresh_from_db()
         self.assertEqual(alerte.statut, AlerteEnvironnementale.RESOLUE)
+
+
+class EvolutionsDossierTests(BaseEnv):
+    """CO2, nouveaux scénarios, détection d'inondation, cycle des alertes, message_id, pont SmartWater."""
+
+    def test_co2_dans_smart_air(self):
+        co2 = TypeCapteur.objects.get(code='co2')
+        self.assertEqual(co2.module.code, 'air')
+        self.assertEqual(co2.unite, 'ppm')
+        self.assertEqual(CapteurEnvironnemental.objects.filter(type_capteur=co2,
+                                                               source=CapteurEnvironnemental.API).count(), 2)
+
+    def test_scenario_pollution_simule_les_capteurs_air(self):
+        lancer_scenario(self.admin, 'pollution_air', intervalle=5)
+        for _ in range(4):
+            self.moteur.pas()
+        pm25 = CapteurEnvironnemental.objects.filter(type_capteur__code='pm25').first()
+        self.assertGreater(pm25.valeur_actuelle, 35)
+        derniere = pm25.derniere_mesure()
+        self.assertEqual(derniere.source, CapteurEnvironnemental.SIMULE)
+        self.assertEqual(derniere.meta.get('scenario'), 'pollution_air')
+        self.assertTrue(AlerteEnvironnementale.objects.filter(capteur=pm25).exists())
+        # Hors scénario, les capteurs API ne sont pas touchés par le moteur.
+        from environnement.services import types_api_simules_actifs
+        self.assertIn('co2', types_api_simules_actifs())
+
+    def test_fortes_pluies_et_risque_inondation(self):
+        from environnement.services import enregistrer_mesure
+        station = StationEnvironnementale.objects.get(code='buj-kinindo')
+        niveau = CapteurEnvironnemental.objects.get(station=station, type_capteur__code='niveau_eau')
+        pluie = CapteurEnvironnemental.objects.get(station=station, type_capteur__code='pluie')
+        enregistrer_mesure(pluie, 25)
+        enregistrer_mesure(niveau, 60)
+        self.assertFalse(AlerteEnvironnementale.objects.filter(cle_dedup__startswith='inondation').exists())
+        enregistrer_mesure(niveau, 72)  # +12 points en quelques secondes avec 25 mm/h de pluie
+        alerte = AlerteEnvironnementale.objects.get(cle_dedup=f'inondation:station:{station.pk}')
+        self.assertEqual(alerte.niveau, AlerteEnvironnementale.CRITIQUE)
+        enregistrer_mesure(niveau, 75)
+        alerte.refresh_from_db()
+        self.assertEqual(alerte.nb_occurrences, 2)
+        enregistrer_mesure(pluie, 0)
+        enregistrer_mesure(niveau, 74)  # l'évaluation se fait à la mesure de niveau suivante
+        alerte.refresh_from_db()
+        self.assertEqual(alerte.statut, AlerteEnvironnementale.RESOLUE)
+
+    def test_scenario_fortes_pluies_moteur(self):
+        lancer_scenario(self.admin, 'fortes_pluies', intervalle=5)
+        for _ in range(3):
+            self.moteur.pas()
+        pluie = CapteurEnvironnemental.objects.filter(type_capteur__code='pluie').first()
+        self.assertGreaterEqual(pluie.valeur_actuelle, 10)
+        self.assertEqual(pluie.derniere_mesure().source, CapteurEnvironnemental.SIMULE)
+
+    def test_occurrences_et_acquittement(self):
+        capteur = CapteurEnvironnemental.objects.filter(type_capteur__code='turbidite').first()
+        evaluer_alertes(capteur, 80)
+        evaluer_alertes(capteur, 85)
+        alerte = AlerteEnvironnementale.objects.filter(capteur=capteur).order_by('-id_alerte').first()
+        self.assertGreaterEqual(alerte.nb_occurrences, 2)
+        self.assertIsNotNone(alerte.derniere_occurrence)
+        self.api.force_authenticate(self.user)
+        self.api.post(reverse('env-api-alerte-acquitter', args=[alerte.pk]))
+        alerte.refresh_from_db()
+        self.assertEqual(alerte.statut, AlerteEnvironnementale.ACQUITTEE)
+        self.assertEqual(alerte.acquittee_par, self.user)
+        self.assertIsNotNone(alerte.date_acquittement)
+        self.api.post(reverse('env-api-alerte-resoudre', args=[alerte.pk]))
+        alerte.refresh_from_db()
+        self.assertEqual(alerte.resolue_par, self.user)
+
+    def test_message_id_sans_doublon(self):
+        capteur = CapteurEnvironnemental.objects.filter(type_capteur__code='ph').first()
+        url = reverse('env-api-ingestion')
+        corps = {'value': 7.1, 'message_id': 'abc-123'}
+        premiere = self.api.post(url, corps, format='json', HTTP_X_API_KEY=capteur.cle_api)
+        self.assertEqual(premiere.status_code, 201)
+        seconde = self.api.post(url, corps, format='json', HTTP_X_API_KEY=capteur.cle_api)
+        self.assertEqual(seconde.status_code, 200)
+        self.assertTrue(seconde.json()['doublon'])
+        self.assertEqual(MesureEnvironnementale.objects.filter(message_id='abc-123').count(), 1)
+        # Sans message_id fourni, chaque mesure reçoit un identifiant unique.
+        autre = self.api.post(url, {'value': 7.0}, format='json', HTTP_X_API_KEY=capteur.cle_api)
+        self.assertTrue(autre.json()['message_id'])
+
+    def test_pont_smartwater_vers_niveau_eau(self):
+        from reservoirs.models import Capteur, Reservoir
+        from reservoirs.services import enregistrer_mesure as enregistrer_mesure_sw
+        reservoir = Reservoir.objects.create(utilisateur=self.admin, nom='Cuve test', capacite_litres=2000,
+                                             seuil_bas=20, seuil_haut=90)
+        capteur_sw = Capteur.objects.create(reservoir=reservoir, hauteur_cm=200)
+        call_command('lier_reservoirs', str(capteur_sw.pk), verbosity=0)
+        enregistrer_mesure_sw(capteur_sw, 50)  # 75 %
+        niveau = CapteurEnvironnemental.objects.get(code=f'sw-{capteur_sw.pk}-niveau_eau')
+        volume = CapteurEnvironnemental.objects.get(code=f'sw-{capteur_sw.pk}-volume_eau')
+        self.assertEqual(niveau.source, CapteurEnvironnemental.REEL)
+        self.assertEqual(niveau.valeur_actuelle, 75.0)
+        self.assertEqual(volume.valeur_actuelle, 1500)
+        self.assertEqual(niveau.derniere_mesure().source, CapteurEnvironnemental.REEL)
+
+
+class OpenMeteoTests(BaseEnv):
+    def _faux_get(self, url):
+        if 'carbon_dioxide' in url and 'pm2_5' not in url:
+            return {'carbon_dioxide': 431.0}
+        if 'air-quality' in url:
+            return {'pm2_5': 12.0, 'pm10': 20.0, 'us_aqi': 45, 'ozone': 60.0}
+        return {'temperature_2m': 24.0, 'relative_humidity_2m': 70, 'pressure_msl': 1012.0,
+                'precipitation': 0.5, 'wind_speed_10m': 8.0}
+
+    def test_synchronisation_avec_co2(self):
+        from unittest import mock
+        from environnement.management.commands.openmeteo_sync import Command
+        with mock.patch.object(Command, '_get', side_effect=lambda url: self._faux_get(url)):
+            call_command('openmeteo_sync', '--une-fois', verbosity=0)
+        co2 = CapteurEnvironnemental.objects.filter(type_capteur__code='co2').first()
+        self.assertEqual(co2.valeur_actuelle, 431.0)
+        self.assertEqual(co2.derniere_mesure().source, CapteurEnvironnemental.API)
+        pluie = CapteurEnvironnemental.objects.filter(type_capteur__code='pluie').first()
+        self.assertEqual(pluie.valeur_actuelle, 2.0)  # 0,5 mm / 15 min -> 2 mm/h
+
+    def test_scenario_en_cours_garde_la_main(self):
+        from unittest import mock
+        from environnement.management.commands.openmeteo_sync import Command
+        lancer_scenario(self.admin, 'pollution_air', intervalle=5)
+        with mock.patch.object(Command, '_get', side_effect=lambda url: self._faux_get(url)):
+            call_command('openmeteo_sync', '--une-fois', verbosity=0)
+        pm25 = CapteurEnvironnemental.objects.filter(type_capteur__code='pm25').first()
+        self.assertIsNone(pm25.valeur_actuelle)  # Open-Meteo n'écrase pas la simulation en cours
+        temperature = CapteurEnvironnemental.objects.filter(type_capteur__code='temperature_ext').first()
+        self.assertEqual(temperature.valeur_actuelle, 24.0)

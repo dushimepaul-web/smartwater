@@ -58,20 +58,24 @@ La clé d'API de chaque capteur se trouve dans **Réservoirs → Modifier**.
 ## 🌍 Smart Environment (plateforme environnementale)
 
 La plateforme **Smart Environment** complète SmartWater avec **4 modules** (qualité de l'air,
-météorologie, niveau d'eau, qualité de l'eau), **3 stations**, **32 capteurs**, des scénarios et des
+météorologie, niveau d'eau, qualité de l'eau), **3 stations**, **34 capteurs**, **8 scénarios** et des
 alertes. Chaque mesure indique sa provenance : **API**, **SIMULATED** ou **REAL**.
 
 - **Smart Air et Smart Weather** consomment les API publiques **Open-Meteo** (source `API`) : particules
-  PM2.5/PM10, ozone, indice AQI, température et humidité extérieures, pression, précipitations, vent.
+  PM2.5/PM10, CO₂, ozone, indice AQI, température et humidité extérieures, pression, précipitations, vent.
 - **Smart Water Level et Smart Water Quality** restent simulés (`SIMULATED`) : niveau d'eau, pH,
   turbidité, température et conductivité de l'eau.
 - Les capteurs physiques (ESP32) pourront remplacer les capteurs virtuels et publier des mesures `REAL`.
+- **Les réservoirs SmartWater sont reliés au module Niveau d'eau** : chaque mesure reçue de l'ESP32
+  (`/api/mesures/` ou MQTT) est recopiée en `REAL` (niveau %, distance cm, volume L) sur une station
+  « Réservoir … ». `init_environnement` relie les capteurs existants ; pour un nouveau capteur :
+  `python manage.py lier_reservoirs` (tous) ou `python manage.py lier_reservoirs 3` (capteur n° 3).
 - Les données **Air et Météo** (Open-Meteo) sont **publiques** : la page `/env/public/` est accessible
   **sans authentification**. Le reste de la plateforme reste protégé.
 
 ```bat
 python manage.py migrate
-python manage.py init_environnement          # 4 modules, 32 capteurs, 6 scénarios, règles, historique simulé
+python manage.py init_environnement          # 4 modules, 34 capteurs, 8 scénarios, règles, historique simulé
 python manage.py runserver 0.0.0.0:8000
 ```
 
@@ -87,6 +91,28 @@ python manage.py moteur_virtuel --une-fois   # un seul cycle (test)
 ```
 
 Le moteur virtuel ignore les capteurs `API` et `REAL` : il ne touche qu'aux capteurs simulés.
+Exception : les scénarios **Pollution de l'air**, **Fortes pluies** et **Risque d'inondation** prennent
+la main sur les capteurs Air/Météo concernés le temps de la session (mesures marquées `SIMULATED`) ;
+`openmeteo_sync` les laisse alors de côté, puis reprend à l'arrêt du scénario.
+
+`demarrer.bat` lance les 4 processus d'un coup : serveur (port 5000), simulateur SmartWater,
+moteur virtuel et synchronisation Open-Meteo.
+
+**Scénarios** : environnement normal, pollution de l'air, fortes pluies, risque d'inondation, pénurie
+d'eau, contamination de l'eau, panne de capteur, scénario personnalisé.
+
+**Alertes** : une seule alerte ouverte par règle et par capteur. Si la situation persiste, le compteur
+d'occurrences augmente (« ×3 ») au lieu de créer une nouvelle alerte. Cycle : **Ouverte → Acquittée →
+Résolue**, avec le nom de la personne qui acquitte ou résout. API : `POST /env/api/alertes/<id>/acquitter/`
+et `/resoudre/`.
+
+**Détection d'inondation** (croisement Météo × Niveau d'eau) : une alerte **critique** par station quand
+la pluie dépasse **10 mm/h** et que le niveau monte de **5 points en 30 min** (ou dépasse 90 %).
+Elle se résout seule quand la pluie retombe.
+
+**Doublons** : chaque mesure porte un `message_id` unique. Un ESP32 peut l'envoyer
+(`{"value": 7.1, "message_id": "uuid"}`) ; si le même message arrive deux fois, la seconde copie est
+ignorée (réponse `200` avec `"doublon": true`).
 
 
 | Page | URL |
@@ -246,7 +272,8 @@ ESP32 ──MQTT (1883, mot de passe)──► mqtt : Mosquitto ──► mqtt_l
 | `mqtt_listener` | Reçoit les mesures MQTT SmartWater et les enregistre. |
 | `mqtt_env_listener` | Reçoit les mesures MQTT Smart Environment (`smartwater/capteurs/env/...`). |
 | `virtual_engine` | Fait tourner les capteurs virtuels Smart Environment en continu. |
-| `caddy` | Le serveur web public : il obtient et renouvelle le certificat HTTPS tout seul. |
+| `openmeteo_sync` | Récupère toutes les 15 min les mesures Air et Météo d'Open-Meteo. |
+| `caddy` | Le serveur web public : il obtient et renouvelle le certificat HTTPS tout seul. Il ne démarre qu'avec `--profile caddy` (laissez-le éteint si nginx occupe déjà les ports 80/443). |
 
 ## Prérequis
 
@@ -327,7 +354,7 @@ Enregistrez avec `Ctrl+O`, `Entrée`, puis quittez avec `Ctrl+X`. Protégez ensu
 ## Étape 6 – Construire et démarrer
 
 ```bash
-docker compose up -d --build
+docker compose --profile caddy up -d --build   # sans « --profile caddy » si nginx fait déjà le HTTPS
 docker compose ps                 # tous les services doivent être "running" / "healthy"
 docker compose logs -f web        # Ctrl+C pour quitter les journaux
 ```

@@ -205,6 +205,8 @@ class MesureEnvironnementale(models.Model):
     source = models.CharField(max_length=10, choices=CapteurEnvironnemental.SOURCES,
                               default=CapteurEnvironnemental.SIMULE)
     qualite = models.CharField(max_length=10, choices=QUALITES, default=BONNE)
+    # Identifiant unique du message (MQTT/HTTP) : la même mesure n'est jamais enregistrée deux fois.
+    message_id = models.CharField(max_length=64, unique=True, null=True, blank=True)
     session = models.ForeignKey('SessionSimulation', on_delete=models.SET_NULL, null=True, blank=True,
                                 db_column='id_session', related_name='mesures')
     date_mesure = models.DateTimeField(default=timezone.now, db_index=True)
@@ -228,9 +230,13 @@ class ScenarioSimulation(models.Model):
     CONTAMINATION_EAU = 'contamination_eau'
     PANNE_CAPTEUR = 'panne_capteur'
     PERSONNALISE = 'personnalise'
+    POLLUTION_AIR = 'pollution_air'
+    FORTES_PLUIES = 'fortes_pluies'
 
     CODES = [
         (NORMAL, 'Environnement normal'),
+        (POLLUTION_AIR, 'Pollution de l\'air'),
+        (FORTES_PLUIES, 'Fortes pluies'),
         (RISQUE_INONDATION, 'Risque de montée des eaux'),
         (PENURIE_EAU, 'Pénurie d\'eau'),
         (CONTAMINATION_EAU, 'Contamination de l\'eau'),
@@ -391,10 +397,12 @@ class AlerteEnvironnementale(models.Model):
     CRITIQUE = 'critical'
     NIVEAUX = [(INFO, 'Information'), (AVERTISSEMENT, 'Avertissement'), (CRITIQUE, 'Critique')]
 
-    NOUVELLE = 'nouvelle'
-    LUE = 'lue'
+    # Cycle de vie du dossier : OPEN -> ACKNOWLEDGED -> RESOLVED.
+    # Les valeurs stockées restent 'nouvelle' / 'lue' / 'resolue' pour ne pas casser les données existantes.
+    OUVERTE = NOUVELLE = 'nouvelle'
+    ACQUITTEE = LUE = 'lue'
     RESOLUE = 'resolue'
-    STATUTS = [(NOUVELLE, 'Nouvelle'), (LUE, 'Lue'), (RESOLUE, 'Résolue')]
+    STATUTS = [(OUVERTE, 'Ouverte'), (ACQUITTEE, 'Acquittée'), (RESOLUE, 'Résolue')]
 
     id_alerte = models.AutoField(primary_key=True)
     regle = models.ForeignKey(RegleAlerte, on_delete=models.SET_NULL, null=True, blank=True,
@@ -408,9 +416,17 @@ class AlerteEnvironnementale(models.Model):
     niveau = models.CharField(max_length=10, choices=NIVEAUX, default=AVERTISSEMENT)
     message = models.CharField(max_length=255)
     valeur = models.FloatField(null=True, blank=True)
+    seuil = models.FloatField(null=True, blank=True)
     statut = models.CharField(max_length=10, choices=STATUTS, default=NOUVELLE)
     cle_dedup = models.CharField(max_length=180, db_index=True)
+    nb_occurrences = models.PositiveIntegerField(default=1)
     date_alerte = models.DateTimeField(auto_now_add=True, db_index=True)
+    derniere_occurrence = models.DateTimeField(null=True, blank=True)
+    acquittee_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                                      blank=True, db_column='acquittee_par', related_name='+')
+    date_acquittement = models.DateTimeField(null=True, blank=True)
+    resolue_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                                    blank=True, db_column='resolue_par', related_name='+')
     date_resolution = models.DateTimeField(null=True, blank=True)
 
     class Meta:

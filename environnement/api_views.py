@@ -23,6 +23,7 @@ from .services import (
     demarrer_session,
     enregistrer_mesure,
     lancer_scenario,
+    MesureDoublon,
     marquer_alerte,
     pause_session,
     reprendre_session,
@@ -227,12 +228,17 @@ def ingestion(request):
     try:
         mesure, creees, _ = enregistrer_mesure(
             capteur, valeur, source=source, meta={'transport': 'http', 'ip': request.META.get('REMOTE_ADDR')},
+            message_id=request.data.get('message_id'),
         )
+    except MesureDoublon as e:
+        return Response({'ok': True, 'doublon': True, 'id_mesure': e.mesure.id_mesure,
+                         'message': str(e)}, status=status.HTTP_200_OK)
     except ValueError as e:
         return Response({'erreur': str(e)}, status=status.HTTP_400_BAD_REQUEST)
     return Response({
         'ok': True,
         'id_mesure': mesure.id_mesure,
+        'message_id': mesure.message_id,
         'capteur': capteur.code,
         'valeur': mesure.valeur,
         'unite': mesure.unite,
@@ -309,14 +315,19 @@ class AlerteViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.G
         return qs
 
     @action(detail=True, methods=['post'])
+    def acquitter(self, request, pk=None):
+        return Response(self.get_serializer(marquer_alerte(
+            self.get_object(), AlerteEnvironnementale.ACQUITTEE, utilisateur=request.user)).data)
+
+    @action(detail=True, methods=['post'])
     def lue(self, request, pk=None):
-        return Response(self.get_serializer(marquer_alerte(self.get_object(),
-                                                           AlerteEnvironnementale.LUE)).data)
+        """Ancien nom de l'action « acquitter », gardé pour compatibilité."""
+        return self.acquitter(request, pk)
 
     @action(detail=True, methods=['post'])
     def resoudre(self, request, pk=None):
-        return Response(self.get_serializer(marquer_alerte(self.get_object(),
-                                                           AlerteEnvironnementale.RESOLUE)).data)
+        return Response(self.get_serializer(marquer_alerte(
+            self.get_object(), AlerteEnvironnementale.RESOLUE, utilisateur=request.user)).data)
 
 
 class ScenarioViewSet(viewsets.ReadOnlyModelViewSet):

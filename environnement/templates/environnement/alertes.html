@@ -7,7 +7,7 @@
 <div class="row g-3 mb-3">
   <div class="col-6 col-xl-3"><div class="kpi"><div class="kpi-icon red"><i class="bi bi-exclamation-octagon"></i></div><div><div class="kpi-value">{{ nb_critiques }}</div><div class="kpi-label">Critiques ouvertes</div></div></div></div>
   <div class="col-6 col-xl-3"><div class="kpi"><div class="kpi-icon orange"><i class="bi bi-exclamation-triangle"></i></div><div><div class="kpi-value">{{ nb_avertissements }}</div><div class="kpi-label">Avertissements</div></div></div></div>
-  <div class="col-6 col-xl-3"><div class="kpi"><div class="kpi-icon blue"><i class="bi bi-bell"></i></div><div><div class="kpi-value">{{ nb_nouvelles }}</div><div class="kpi-label">Nouvelles</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="kpi"><div class="kpi-icon blue"><i class="bi bi-bell"></i></div><div><div class="kpi-value">{{ nb_nouvelles }}</div><div class="kpi-label">Ouvertes</div></div></div></div>
   <div class="col-6 col-xl-3"><div class="kpi"><div class="kpi-icon"><i class="bi bi-list-check"></i></div><div><div class="kpi-value">{{ page.paginator.count }}</div><div class="kpi-label">Total filtré</div></div></div></div>
 </div>
 
@@ -16,8 +16,8 @@
     <label class="form-label" for="statut">Statut</label>
     <select class="form-select" id="statut" name="statut">
       <option value="">Tous</option>
-      <option value="nouvelle" {% if statut_filtre == 'nouvelle' %}selected{% endif %}>Nouvelle</option>
-      <option value="lue" {% if statut_filtre == 'lue' %}selected{% endif %}>Lue</option>
+      <option value="nouvelle" {% if statut_filtre == 'nouvelle' %}selected{% endif %}>Ouverte</option>
+      <option value="lue" {% if statut_filtre == 'lue' %}selected{% endif %}>Acquittée</option>
       <option value="resolue" {% if statut_filtre == 'resolue' %}selected{% endif %}>Résolue</option>
     </select>
   </div>
@@ -49,21 +49,22 @@
       {% for a in page %}
         <tr>
           <td><span class="badge badge-{{ a.couleur }}-soft"><i class="bi {{ a.icone }}"></i> {{ a.get_niveau_display }}</span></td>
-          <td class="fw-semibold">{{ a.message }}</td>
+          <td class="fw-semibold">{{ a.message }}{% if a.nb_occurrences > 1 %} <span class="badge badge-soft" title="Dernière : {{ a.derniere_occurrence|date:'d/m H:i:s' }}">×{{ a.nb_occurrences }}</span>{% endif %}</td>
           <td>{{ a.module.nom|default:'Système' }}</td>
           <td><div>{{ a.station.nom|default:'—' }}</div><div class="text-muted small">{{ a.capteur.nom|default:'' }}</div></td>
           <td>{% if a.valeur is not None %}{{ a.valeur|floatformat:1 }}{% else %}—{% endif %}</td>
           <td class="text-muted small">{{ a.date_alerte|date:'d/m/Y H:i:s' }}</td>
           <td>
-            {% if a.statut == 'nouvelle' %}<span class="badge badge-warning-soft">Nouvelle</span>
-            {% elif a.statut == 'lue' %}<span class="badge badge-info-soft">Lue</span>
+            {% if a.statut == 'nouvelle' %}<span class="badge badge-warning-soft">Ouverte</span>
+            {% elif a.statut == 'lue' %}<span class="badge badge-info-soft">Acquittée</span>
             {% else %}<span class="badge badge-soft">Résolue</span>{% endif %}
+            {% if a.acquittee_par %}<div class="text-muted small">par {{ a.acquittee_par }}</div>{% endif %}
           </td>
           <td class="text-end">
             {% if a.statut == 'nouvelle' %}
             <form method="post" class="d-inline">{% csrf_token %}
               <input type="hidden" name="alerte" value="{{ a.pk }}"><input type="hidden" name="statut" value="lue">
-              <button class="btn btn-sm btn-outline-secondary" type="submit" title="Marquer lue"><i class="bi bi-check2"></i></button>
+              <button class="btn btn-sm btn-outline-secondary" type="submit" title="Acquitter"><i class="bi bi-check2"></i></button>
             </form>
             {% endif %}
             {% if a.statut != 'resolue' %}

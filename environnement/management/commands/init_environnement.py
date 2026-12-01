@@ -23,7 +23,7 @@ from environnement.scenarios import EFFETS_SYSTEME, effets
 from environnement.services import demarrer_session, journaliser
 
 MODULES = [
-    ('air', "Qualité de l'air", 'Particules fines, ozone et indice de qualité de l\'air', 'bi-wind', '#0d6efd', 1),
+    ('air', "Qualité de l'air", 'Particules fines, CO₂, ozone et indice de qualité de l\'air', 'bi-wind', '#0d6efd', 1),
     ('eau_niveau', "Niveau d'eau", 'Réservoirs, remplissage, vidange et débordement', 'bi-droplet', '#0dcaf0', 2),
     ('eau_qualite', "Qualité de l'eau", 'pH, turbidité, température et conductivité', 'bi-droplet-half', '#20c997', 3),
     ('meteo', 'Météorologie', 'Pression, pluie, vent et conditions extérieures', 'bi-cloud-sun', '#6f42c1', 4),
@@ -40,6 +40,9 @@ TYPES = {
         dict(code='aqi', nom='Indice de qualité de l\'air (AQI)', unite='indice', icone='bi-speedometer2',
              min_physique=0, max_physique=500, valeur_initiale=40, seuil_haut_normal=100,
              seuil_critique_haut=200, precision=0),
+        dict(code='co2', nom='Dioxyde de carbone (CO₂)', unite='ppm', icone='bi-cloud-fog2',
+             min_physique=300, max_physique=5000, valeur_initiale=420, seuil_haut_normal=1000,
+             seuil_critique_haut=2000, precision=0),
         dict(code='ozone', nom='Ozone (O₃)', unite='µg/m³', icone='bi-cloud-haze',
              min_physique=0, max_physique=500, valeur_initiale=30, seuil_haut_normal=100,
              seuil_critique_haut=180, precision=0),
@@ -103,6 +106,8 @@ STATIONS = [
 
 SCENARIOS = {
     'normal': dict(module=None, description="Conditions environnementales stables et réalistes."),
+    'pollution_air': dict(module='air', description="Pic de pollution : PM2.5, PM10, CO₂ et ozone en hausse."),
+    'fortes_pluies': dict(module='meteo', description="Fortes précipitations, baisse de pression et montée du niveau d'eau."),
     'risque_inondation': dict(module='eau_niveau', description="Pluie forte et montée rapide du niveau des eaux."),
     'penurie_eau': dict(module='eau_niveau', description="Baisse progressive du niveau des réservoirs."),
     'contamination_eau': dict(module='eau_qualite', description="pH, turbidité et conductivité anormaux."),
@@ -245,6 +250,15 @@ class Command(BaseCommand):
         for capteur in capteurs:
             if capteur.valeur_actuelle is not None:
                 evaluer_alertes(capteur, capteur.valeur_actuelle)
+
+        from environnement.pont_smartwater import lier_capteur_smartwater
+        from reservoirs.models import Capteur as CapteurSmartWater
+        lies = 0
+        for capteur_sw in CapteurSmartWater.objects.select_related('reservoir'):
+            lier_capteur_smartwater(capteur_sw)
+            lies += 1
+        if lies:
+            self.stdout.write(f'{lies} réservoir(s) SmartWater relié(s) au module Niveau d\'eau (source REAL).')
 
         journaliser('systeme', 'Initialisation Smart Environment terminée', niveau='info',
                     details={'modules': len(modules), 'capteurs': len(capteurs),

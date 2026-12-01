@@ -1,7 +1,9 @@
+import uuid
+
 from django.db import transaction
 from django.utils import timezone
 
-from .analysis import evaluer_alertes
+from .analysis import evaluer_alertes, evaluer_risque_inondation
 from .models import (
     AlerteEnvironnementale,
     CapteurEnvironnemental,
@@ -20,8 +22,22 @@ def journaliser(categorie, message, niveau=JournalSysteme.INFO, details=None, ut
     )
 
 
+class MesureDoublon(ValueError):
+    """Le message_id a déjà été reçu : la mesure n'est pas enregistrée une seconde fois."""
+
+    def __init__(self, mesure):
+        super().__init__(f'Message déjà reçu (mesure #{mesure.id_mesure})')
+        self.mesure = mesure
+
+
 @transaction.atomic
-def enregistrer_mesure(capteur, valeur, source=None, session=None, date=None, meta=None, verifier_alertes=True):
+def enregistrer_mesure(capteur, valeur, source=None, session=None, date=None, meta=None, verifier_alertes=True,
+                       message_id=None):
+    message_id = str(message_id).strip()[:64] if message_id else None
+    if message_id:
+        existante = MesureEnvironnementale.objects.filter(message_id=message_id).first()
+        if existante:
+            raise MesureDoublon(existante)
     try:
         valeur = float(valeur)
     except (TypeError, ValueError):
@@ -37,7 +53,7 @@ def enregistrer_mesure(capteur, valeur, source=None, session=None, date=None, me
     mesure = MesureEnvironnementale.objects.create(
         capteur=capteur, valeur=round(valeur, type_capteur.precision), unite=type_capteur.unite,
         source=source or capteur.source, session=session, date_mesure=date or timezone.now(),
-        meta=meta or {},
+        meta=meta or {}, message_id=message_id or uuid.uuid4().hex,
     )
     capteur.valeur_actuelle = mesure.valeur
     capteur.derniere_transmission = timezone.now()
@@ -45,6 +61,8 @@ def enregistrer_mesure(capteur, valeur, source=None, session=None, date=None, me
     creees, resolues = ([], [])
     if verifier_alertes:
         creees, resolues = evaluer_alertes(capteur, mesure.valeur, session=session)
+        if type_capteur.code == 'niveau_eau':
+            creees += evaluer_risque_inondation(session=session, capteur_niveau=capteur)
     return mesure, creees, resolues
 
 
@@ -120,19 +138,45 @@ def session_active():
             .select_related('scenario').order_by('-date_debut').first())
 
 
+def types_api_simules_actifs():
+    """Types de capteurs API qu'un scénario en cours simule (Open-Meteo les laisse alors de côté)."""
+    from .scenarios import effets, types_api_simules
+
+    session = session_active()
+    if not session:
+        return set()
+    parametres = dict(session.scenario.parametres or {})
+    parametres.update(session.parametres or {})
+    return types_api_simules(effets(session.scenario.code, parametres))
+
+
 def session_courante():
     return (SessionSimulation.objects.filter(
         etat__in=[SessionSimulation.EN_COURS, SessionSimulation.EN_PAUSE])
         .select_related('scenario').order_by('-date_debut').first())
 
 
-def marquer_alerte(alerte, statut):
+def marquer_alerte(alerte, statut, utilisateur=None):
+    """Acquitte ou résout une alerte en gardant qui l'a fait et quand."""
     if statut not in dict(AlerteEnvironnementale.STATUTS):
         raise ValueError('Statut inconnu')
+    if utilisateur is not None and not getattr(utilisateur, 'is_authenticated', False):
+        utilisateur = None
+    maintenant = timezone.now()
     alerte.statut = statut
-    if statut == AlerteEnvironnementale.RESOLUE:
-        alerte.date_resolution = timezone.now()
-    alerte.save(update_fields=['statut', 'date_resolution'])
+    if statut == AlerteEnvironnementale.ACQUITTEE:
+        alerte.acquittee_par = utilisateur
+        alerte.date_acquittement = maintenant
+    elif statut == AlerteEnvironnementale.RESOLUE:
+        if not alerte.date_acquittement:
+            alerte.acquittee_par = utilisateur
+            alerte.date_acquittement = maintenant
+        alerte.resolue_par = utilisateur
+        alerte.date_resolution = maintenant
+    alerte.save(update_fields=['statut', 'acquittee_par', 'date_acquittement', 'resolue_par', 'date_resolution'])
+    if utilisateur is not None:
+        journaliser('alerte', f'Alerte #{alerte.pk} {alerte.get_statut_display().lower()}',
+                    utilisateur=utilisateur, capteur=alerte.capteur)
     return alerte
 
 

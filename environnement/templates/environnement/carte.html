@@ -1,7 +1,7 @@
 {% extends 'environnement/base.html' %}
 {% block title %}Cartographie{% endblock %}
 {% block page_title %}Cartographie des stations{% endblock %}
-{% block eyebrow %}Exploitation · stations simulées{% endblock %}
+{% block eyebrow %}Exploitation · stations{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -33,7 +33,7 @@
             <div class="si-meta">{{ st.emplacement }} · {{ st.ville }} {% if st.est_fictif %}(fictif){% endif %}</div>
             <div class="d-flex justify-content-between mt-2 small">
               <span><i class="bi bi-cpu"></i> {{ st.nb_actifs }}/{{ st.nb_capteurs }} actifs</span>
-              <span class="text-muted">{{ st.latitude }}, {{ st.longitude }}</span>
+              <span class="text-muted">{% if st.latitude is not None %}{{ st.latitude }}, {{ st.longitude }}{% else %}Sans coordonnées{% endif %}</span>
             </div>
             {% if st.dernieres %}
             <div class="mt-2 d-flex flex-wrap gap-1">

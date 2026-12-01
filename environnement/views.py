@@ -196,7 +196,7 @@ def alertes(request):
         alerte = get_object_or_404(AlerteEnvironnementale, pk=request.POST.get('alerte'))
         statut = request.POST.get('statut')
         try:
-            marquer_alerte(alerte, statut)
+            marquer_alerte(alerte, statut, utilisateur=request.user)
             messages.success(request, 'Alerte mise à jour.')
         except ValueError as e:
             messages.error(request, str(e))

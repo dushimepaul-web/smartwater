@@ -7,7 +7,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from environnement.models import CapteurEnvironnemental, StationEnvironnementale
-from environnement.services import enregistrer_mesure, journaliser
+from environnement.services import enregistrer_mesure, journaliser, types_api_simules_actifs
 
 AIR_QUALITY_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality'
 FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
@@ -18,6 +18,11 @@ CHAMPS_AIR = {
     'pm10': 'pm10',
     'aqi': 'us_aqi',
     'ozone': 'ozone',
+}
+# Le CO2 (modèle CAMS) est demandé à part : si Open-Meteo ne le fournit pas
+# pour une position, les autres mesures de l'air restent synchronisées.
+CHAMPS_CO2 = {
+    'co2': 'carbon_dioxide',
 }
 CHAMPS_METEO = {
     'temperature_ext': 'temperature_2m',
@@ -62,6 +67,7 @@ class Command(BaseCommand):
 
     def _cycle(self):
         total = 0
+        types_simules = types_api_simules_actifs()
         stations = (StationEnvironnementale.objects.filter(statut=StationEnvironnementale.ACTIVE)
                     .select_related('emplacement')
                     .prefetch_related('capteurs__type_capteur'))
@@ -73,6 +79,7 @@ class Command(BaseCommand):
             longitude = float(emplacement.longitude)
             valeurs = {}
             valeurs.update(self._extraire(self._air_quality(latitude, longitude), CHAMPS_AIR))
+            valeurs.update(self._extraire(self._co2(latitude, longitude), CHAMPS_CO2))
             for code, valeur in self._extraire(
                     self._meteo(latitude, longitude), CHAMPS_METEO).items():
                 if code == 'pluie':
@@ -81,6 +88,8 @@ class Command(BaseCommand):
             for capteur in station.capteurs.all():
                 if capteur.type_capteur.code not in valeurs:
                     continue
+                if capteur.type_capteur.code in types_simules:
+                    continue  # un scénario simule ce type pendant la session en cours
                 total += self._enregistrer(capteur, valeurs[capteur.type_capteur.code])
         if total:
             journaliser('capteur', f'{total} mesures Open-Meteo synchronisées',
@@ -116,6 +125,10 @@ class Command(BaseCommand):
     def _air_quality(self, latitude, longitude):
         url = (f'{AIR_QUALITY_URL}?latitude={latitude}&longitude={longitude}'
                f'&current={CHAMPS_AIR_QUERY}')
+        return self._get(url)
+
+    def _co2(self, latitude, longitude):
+        url = f'{AIR_QUALITY_URL}?latitude={latitude}&longitude={longitude}&current=carbon_dioxide'
         return self._get(url)
 
     def _meteo(self, latitude, longitude):

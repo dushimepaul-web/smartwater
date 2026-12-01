@@ -69,11 +69,12 @@
       </div>
       <div class="top-actions">
         <span class="live-pill"><span class="live-dot"></span> Temps réel</span>
-        {% if session %}
-          <span class="badge rounded-pill text-bg-success"><i class="bi bi-play-circle"></i> {{ session.scenario.nom }}</span>
+        {% with session_entete=session|default:session_simulation %}
+        {% if session_entete %}
+          <span class="badge rounded-pill text-bg-success"><i class="bi bi-play-circle"></i> {{ session_entete.scenario.nom }}</span>
         {% else %}
           <span class="badge rounded-pill text-bg-secondary"><i class="bi bi-pause-circle"></i> Simulation arrêtée</span>
-        {% endif %}
+        {% endif %}{% endwith %}
         <button class="btn btn-light icon-btn" id="themeToggle" type="button" aria-label="Thème">
           <i class="bi bi-moon-stars"></i>
         </button>

@@ -106,6 +106,9 @@ class AlerteSerializer(serializers.ModelSerializer):
     module_nom = serializers.CharField(source='module.nom', read_only=True)
     station_nom = serializers.CharField(source='station.nom', read_only=True)
     capteur_nom = serializers.CharField(source='capteur.nom', read_only=True)
+    statut_libelle = serializers.CharField(source='get_statut_display', read_only=True)
+    acquittee_par_nom = serializers.StringRelatedField(source='acquittee_par', read_only=True)
+    resolue_par_nom = serializers.StringRelatedField(source='resolue_par', read_only=True)
     couleur = serializers.ReadOnlyField()
     icone = serializers.ReadOnlyField()
 
