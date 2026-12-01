@@ -1,0 +1,123 @@
+{% load static %}<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Données publiques – Smart Environment</title>
+  <link rel="icon" href="{% static 'img/logo.svg' %}">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'env/css/env.css' %}">
+  <style>
+    .public-wrap { max-width: 1180px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    .public-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+    .public-brand { display: flex; align-items: center; gap: .65rem; font-weight: 700; }
+    .public-brand .brand-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+      background: linear-gradient(135deg, #147a4b, #0d8ac7); color: #fff; font-size: 1.3rem; }
+    .public-brand small { display: block; color: var(--muted); font-weight: 500; font-size: .72rem; }
+    .public-badge { background: rgba(13, 138, 199, .12); color: #0d8ac7; border-radius: 999px; padding: .35rem .8rem; font-weight: 600; font-size: .78rem; }
+    .public-foot { color: var(--muted); font-size: .8rem; margin-top: 2rem; border-top: 1px solid #e6e9ef; padding-top: 1rem; }
+  </style>
+</head>
+<body>
+<div class="public-wrap">
+  <nav class="public-nav">
+    <div class="public-brand">
+      <span class="brand-icon"><i class="bi bi-globe-americas"></i></span>
+      <span>Smart Environment<small>Données publiques Open-Meteo</small></span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="public-badge"><i class="bi bi-broadcast"></i> API Open-Meteo</span>
+      <a class="btn btn-sm btn-outline-success" href="{% url 'login' %}"><i class="bi bi-box-arrow-in-right"></i> Se connecter</a>
+    </div>
+  </nav>
+
+  <div class="module-hero mb-4" style="--mc: #0d8ac7">
+    <div class="d-flex align-items-center gap-3">
+      <div class="hero-icon"><i class="bi bi-cloud-sun"></i></div>
+      <div class="flex-grow-1">
+        <h2>Qualité de l'air &amp; Météorologie</h2>
+        <p>Mesures publiques en temps réel, sans authentification · Mise à jour {{ maj|date:'d/m/Y H:i' }}</p>
+      </div>
+      <button class="btn btn-light btn-sm" type="button" onclick="location.reload()"><i class="bi bi-arrow-clockwise"></i> Actualiser</button>
+    </div>
+  </div>
+
+  {% for module in modules %}
+  <section class="mb-5">
+    <div class="d-flex align-items-center gap-2 mb-3">
+      <span class="kpi-icon" style="background: color-mix(in srgb, {{ module.module.couleur }} 14%, transparent); color: {{ module.module.couleur }}"><i class="bi {{ module.module.icone }}"></i></span>
+      <div>
+        <h3 class="h5 mb-0">{{ module.module.nom }}</h3>
+        <div class="text-muted small">{{ module.module.description }}</div>
+      </div>
+    </div>
+    <div class="row g-3 mb-3">
+      {% for v in module.valeurs %}
+        <div class="col-6 col-xl-3">
+          <div class="kpi h-100">
+            <div class="kpi-icon" style="background: color-mix(in srgb, {{ module.module.couleur }} 14%, transparent); color: {{ module.module.couleur }}"><i class="bi {{ v.icone }}"></i></div>
+            <div class="flex-grow-1">
+              <div class="kpi-value">{% if v.valeur is not None %}{{ v.valeur|floatformat:1 }} <small class="fs-6 text-muted">{{ v.unite }}</small>{% else %}—{% endif %}</div>
+              <div class="kpi-label">{{ v.nom }}</div>
+              <span class="state-badge state-{{ v.etat }} mt-1">{{ v.etat|capfirst }}</span>
+              <div class="text-muted" style="font-size:.7rem">{{ v.capteur.station.nom|default:'' }}</div>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="row g-3" id="charts-{{ module.module.code }}"></div>
+  </section>
+  {% empty %}
+  <div class="card"><div class="card-body empty-state"><i class="bi bi-cloud-slash"></i>Aucune donnée publique disponible pour le moment. Lancez la synchronisation Open-Meteo.</div></div>
+  {% endfor %}
+
+  <div class="public-foot">
+    <p class="mb-1"><i class="bi bi-info-circle"></i> Les mesures de l'air et de la météo proviennent de l'API publique <strong>Open-Meteo</strong> (source : API). Elles ne remplacent pas des appareils certifiés.</p>
+    <p class="mb-0">Smart Environment – plateforme IoT · <a href="{% url 'login' %}">Accéder à l'espace privé</a></p>
+  </div>
+</div>
+
+{{ graphiques_json|json_script:"public-data" }}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  var data = JSON.parse(document.getElementById('public-data').textContent || '[]');
+  data.forEach(function (mod) {
+    var row = document.getElementById('charts-' + mod.code);
+    if (!row) return;
+    mod.series.forEach(function (s) {
+      var col = document.createElement('div');
+      col.className = 'col-lg-6';
+      col.innerHTML = '<div class="card h-100"><div class="card-header justify-content-between">' +
+        '<span><i class="bi bi-graph-up"></i> ' + s.nom + '</span>' +
+        '<span class="badge badge-soft">' + s.unite + '</span></div>' +
+        '<div class="card-body"><div class="chart-box"><canvas></canvas></div></div></div>';
+      row.appendChild(col);
+      if (!s.points.length) return;
+      new Chart(col.querySelector('canvas'), {
+        type: 'line',
+        data: {
+          labels: s.points.map(function (p) { var d = new Date(p.t); return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }),
+          datasets: [{
+            label: s.nom,
+            data: s.points.map(function (p) { return p.valeur; }),
+            borderColor: mod.couleur,
+            backgroundColor: mod.couleur + '22',
+            fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { ticks: { maxTicksLimit: 6 } }, y: { beginAtZero: false } }
+        }
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>

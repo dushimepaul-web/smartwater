@@ -9,4 +9,5 @@
 <div class="links"><label><input type="checkbox" name="remember"> Se souvenir de moi</label><a href="{% url 'password_reset' %}">Mot de passe oublié ?</a></div>
 <button class="btn full" type="submit"><svg class="i"><use href="#i-arrow"/></svg>Se connecter</button></form>
 <p class="center" style="margin-top:18px">Pas de compte ? <a href="{% url 'register' %}">Créer un compte</a></p>
+<p class="center" style="margin-top:8px"><a href="{% url 'env_public' %}">Voir les données publiques (Air &amp; Météo)</a></p>
 {% endblock %}

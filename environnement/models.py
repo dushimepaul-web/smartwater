@@ -31,19 +31,15 @@ class Emplacement(models.Model):
 
 class ModuleEnvironnemental(models.Model):
     AIR = 'air'
-    CLIMAT = 'climat'
     EAU_NIVEAU = 'eau_niveau'
     EAU_QUALITE = 'eau_qualite'
     METEO = 'meteo'
-    SECURITE = 'securite'
 
     CODES = [
         (AIR, 'Qualité de l\'air'),
-        (CLIMAT, 'Température et humidité'),
         (EAU_NIVEAU, 'Niveau d\'eau'),
         (EAU_QUALITE, 'Qualité de l\'eau'),
         (METEO, 'Météorologie'),
-        (SECURITE, 'Fumée et gaz dangereux'),
     ]
 
     id_module = models.AutoField(primary_key=True)
@@ -121,7 +117,8 @@ class StationEnvironnementale(models.Model):
 class CapteurEnvironnemental(models.Model):
     SIMULE = 'SIMULATED'
     REEL = 'REAL'
-    SOURCES = [(SIMULE, 'Simulée'), (REEL, 'Réelle')]
+    API = 'API'
+    SOURCES = [(SIMULE, 'Simulée'), (REEL, 'Réelle'), (API, 'API (Open-Meteo)')]
 
     ACTIF = 'actif'
     INACTIF = 'inactif'
@@ -226,25 +223,17 @@ class MesureEnvironnementale(models.Model):
 
 class ScenarioSimulation(models.Model):
     NORMAL = 'normal'
-    POLLUTION_AIR = 'pollution_air'
-    CHALEUR_EXTREME = 'chaleur_extreme'
-    PLUIE_FORTE = 'pluie_forte'
     RISQUE_INONDATION = 'risque_inondation'
     PENURIE_EAU = 'penurie_eau'
     CONTAMINATION_EAU = 'contamination_eau'
-    FUITE_GAZ = 'fuite_gaz'
     PANNE_CAPTEUR = 'panne_capteur'
     PERSONNALISE = 'personnalise'
 
     CODES = [
         (NORMAL, 'Environnement normal'),
-        (POLLUTION_AIR, 'Pollution atmosphérique'),
-        (CHALEUR_EXTREME, 'Forte chaleur'),
-        (PLUIE_FORTE, 'Fortes précipitations'),
         (RISQUE_INONDATION, 'Risque de montée des eaux'),
         (PENURIE_EAU, 'Pénurie d\'eau'),
         (CONTAMINATION_EAU, 'Contamination de l\'eau'),
-        (FUITE_GAZ, 'Fuite de gaz'),
         (PANNE_CAPTEUR, 'Panne d\'un capteur'),
         (PERSONNALISE, 'Scénario personnalisé'),
     ]

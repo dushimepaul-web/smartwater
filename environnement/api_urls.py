@@ -12,6 +12,7 @@ router.register('stations', api_views.StationViewSet, basename='env-api-station'
 
 urlpatterns = [
     path('', api_views.racine, name='env-api-racine'),
+    path('public/', api_views.public_data, name='env-api-public'),
     path('dashboard/', api_views.dashboard, name='env-api-dashboard'),
     path('modules/', api_views.modules, name='env-api-modules'),
     path('modules/<slug:code>/', api_views.module_detail, name='env-api-module'),

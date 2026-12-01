@@ -55,31 +55,45 @@ python manage.py runserver 0.0.0.0:8000
 
 La clé d'API de chaque capteur se trouve dans **Réservoirs → Modifier**.
 
-## 🌍 Smart Environment (plateforme environnementale simulée)
+## 🌍 Smart Environment (plateforme environnementale)
 
-La plateforme **Smart Environment** complète SmartWater avec **6 modules** (qualité de l'air, climat,
-niveau d'eau, qualité de l'eau, météorologie, sécurité), **3 stations**, **44 capteurs virtuels**,
-des scénarios et des alertes. Toutes les mesures sont marquées `SIMULATED` (les vraies mesures
-matérielles restent `REAL`).
+La plateforme **Smart Environment** complète SmartWater avec **4 modules** (qualité de l'air,
+météorologie, niveau d'eau, qualité de l'eau), **3 stations**, **32 capteurs**, des scénarios et des
+alertes. Chaque mesure indique sa provenance : **API**, **SIMULATED** ou **REAL**.
+
+- **Smart Air et Smart Weather** consomment les API publiques **Open-Meteo** (source `API`) : particules
+  PM2.5/PM10, ozone, indice AQI, température et humidité extérieures, pression, précipitations, vent.
+- **Smart Water Level et Smart Water Quality** restent simulés (`SIMULATED`) : niveau d'eau, pH,
+  turbidité, température et conductivité de l'eau.
+- Les capteurs physiques (ESP32) pourront remplacer les capteurs virtuels et publier des mesures `REAL`.
+- Les données **Air et Météo** (Open-Meteo) sont **publiques** : la page `/env/public/` est accessible
+  **sans authentification**. Le reste de la plateforme reste protégé.
 
 ```bat
 python manage.py migrate
-python manage.py init_environnement          # 6 modules, 44 capteurs, 10 scénarios, règles, 24 h d'historique
+python manage.py init_environnement          # 4 modules, 32 capteurs, 6 scénarios, règles, historique simulé
 python manage.py runserver 0.0.0.0:8000
 ```
 
-Ouvrez **http://127.0.0.1:8000/env/** (même compte administrateur). Le moteur de simulation doit
-tourner en continu, indépendamment du navigateur :
+Ouvrez **http://127.0.0.1:8000/env/public/** pour les données publiques (ou `/env/` avec un compte
+administrateur). Deux processus tournent en continu, indépendamment du navigateur :
 
 ```bat
-python manage.py moteur_virtuel              # boucle serveur ; Ctrl+C pour arrêter
+python manage.py openmeteo_sync              # mesures API Air/Weather (boucle ; Ctrl+C pour arrêter)
+python manage.py openmeteo_sync --une-fois   # une seule synchronisation Open-Meteo (test)
+
+python manage.py moteur_virtuel              # capteurs simulés (niveau et qualité de l'eau)
 python manage.py moteur_virtuel --une-fois   # un seul cycle (test)
 ```
 
+Le moteur virtuel ignore les capteurs `API` et `REAL` : il ne touche qu'aux capteurs simulés.
+
+
 | Page | URL |
 |---|---|
+| Données publiques (sans login) | `/env/public/` |
 | Dashboard environnemental | `/env/` |
-| Modules | `/env/modules/<code>/` (`air`, `climat`, `eau_niveau`, `eau_qualite`, `meteo`, `securite`) |
+| Modules | `/env/modules/<code>/` (`air`, `meteo`, `eau_niveau`, `eau_qualite`) |
 | Centre de contrôle (admin) | `/env/controle/` |
 | Scénarios | `/env/scenarios/` |
 | Capteurs | `/env/capteurs/` |
@@ -89,6 +103,7 @@ python manage.py moteur_virtuel --une-fois   # un seul cycle (test)
 
 API (`/env/api/`, session ou HTTP Basic) : `dashboard/`, `modules/`, `modules/<code>/`, `series/`,
 `control/` (admin), `capteurs/`, `alertes/`, `scenarios/`, `stations/`, `carte/`, `journaux/`.
+API publique (sans authentification) : `public/` (Air et Météo uniquement).
 Ingestion matérielle : `POST /env/api/mesures/` avec l'en-tête `X-API-Key`.
 
 MQTT : les capteurs publient sur `smartwater/capteurs/env/<id_ou_code>/mesure` (préfixe réglable

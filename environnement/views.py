@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.decorators import admin_requis
@@ -46,6 +47,29 @@ def dashboard(request):
         'resume': resume,
         'session': session_courante(),
         'dashboard_json': dashboard_json,
+    })
+
+
+def public_dashboard(request):
+    """Vue publique (sans authentification) des données Open-Meteo : Air et Météo."""
+    modules, graphiques = [], []
+    for code in ('air', 'meteo'):
+        contexte = stats.contexte_module(code, '1h')
+        if not contexte:
+            continue
+        modules.append(contexte)
+        graphiques.append({
+            'code': contexte['module'].code,
+            'couleur': contexte['module'].couleur,
+            'series': [
+                {'nom': s['nom'], 'unite': s['unite'], 'points': s['serie']['points']}
+                for s in contexte['series']
+            ],
+        })
+    return render(request, 'environnement/public.html', {
+        'modules': modules,
+        'graphiques_json': graphiques,
+        'maj': timezone.now(),
     })
 
 

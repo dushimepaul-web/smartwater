@@ -50,6 +50,7 @@ class EstAdministrateur(BasePermission):
 def racine(request, format=None):
     liste = reverse('env-api-capteur-list', request=request)
     return Response({
+        'public': reverse('env-api-public', request=request),
         'dashboard': reverse('env-api-dashboard', request=request),
         'modules': reverse('env-api-modules', request=request),
         'module': liste.replace('capteurs/', 'modules/<code>/'),
@@ -63,6 +64,43 @@ def racine(request, format=None):
         'journaux': reverse('env-api-journaux', request=request),
         'carte': reverse('env-api-carte', request=request),
     })
+
+
+@api_view(['GET'])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def public_data(request):
+    modules = []
+    for code in ('air', 'meteo'):
+        contexte = stats.contexte_module(code, '1h')
+        if not contexte:
+            continue
+        modules.append({
+            'code': contexte['module'].code,
+            'nom': contexte['module'].nom,
+            'description': contexte['module'].description,
+            'icone': contexte['module'].icone,
+            'couleur': contexte['module'].couleur,
+            'valeurs': [
+                {
+                    'code': v['code'],
+                    'nom': v['nom'],
+                    'unite': v['unite'],
+                    'icone': v['icone'],
+                    'valeur': v['valeur'],
+                    'etat': v['etat'],
+                    'capteur': v['capteur'].code,
+                    'station': v['capteur'].station.nom if v['capteur'].station_id else None,
+                    'source': v['capteur'].get_source_display(),
+                }
+                for v in contexte['valeurs']
+            ],
+            'series': [
+                {'type': s['type'], 'nom': s['nom'], 'unite': s['unite'], 'points': s['serie']['points']}
+                for s in contexte['series']
+            ],
+        })
+    return Response({'modules': modules})
 
 
 @api_view(['GET'])

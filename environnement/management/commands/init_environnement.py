@@ -23,19 +23,14 @@ from environnement.scenarios import EFFETS_SYSTEME, effets
 from environnement.services import demarrer_session, journaliser
 
 MODULES = [
-    ('air', "Qualité de l'air", 'Surveillance du CO₂, des particules fines et de l\'AQI', 'bi-wind', '#0d6efd', 1),
-    ('climat', 'Température et humidité', 'Climat intérieur et extérieur simulé', 'bi-thermometer-half', '#fd7e14', 2),
-    ('eau_niveau', "Niveau d'eau", 'Réservoirs, remplissage, vidange et débordement', 'bi-droplet', '#0dcaf0', 3),
-    ('eau_qualite', "Qualité de l'eau", 'pH, turbidité, température et conductivité', 'bi-droplet-half', '#20c997', 4),
-    ('meteo', 'Météorologie', 'Pression, pluie, vent et conditions extérieures', 'bi-cloud-sun', '#6f42c1', 5),
-    ('securite', 'Fumée et gaz', 'Fumée, CO et gaz inflammables', 'bi-shield-exclamation', '#dc3545', 6),
+    ('air', "Qualité de l'air", 'Particules fines, ozone et indice de qualité de l\'air', 'bi-wind', '#0d6efd', 1),
+    ('eau_niveau', "Niveau d'eau", 'Réservoirs, remplissage, vidange et débordement', 'bi-droplet', '#0dcaf0', 2),
+    ('eau_qualite', "Qualité de l'eau", 'pH, turbidité, température et conductivité', 'bi-droplet-half', '#20c997', 3),
+    ('meteo', 'Météorologie', 'Pression, pluie, vent et conditions extérieures', 'bi-cloud-sun', '#6f42c1', 4),
 ]
 
 TYPES = {
     'air': [
-        dict(code='co2', nom='Dioxyde de carbone (CO₂)', unite='ppm', icone='bi-cloud-haze2',
-             min_physique=350, max_physique=5000, valeur_initiale=450, seuil_haut_normal=1000,
-             seuil_critique_haut=2000, precision=0),
         dict(code='pm25', nom='Particules PM2.5', unite='µg/m³', icone='bi-layers',
              min_physique=0, max_physique=500, valeur_initiale=15, seuil_haut_normal=35,
              seuil_critique_haut=75, precision=1),
@@ -45,14 +40,9 @@ TYPES = {
         dict(code='aqi', nom='Indice de qualité de l\'air (AQI)', unite='indice', icone='bi-speedometer2',
              min_physique=0, max_physique=500, valeur_initiale=40, seuil_haut_normal=100,
              seuil_critique_haut=200, precision=0),
-    ],
-    'climat': [
-        dict(code='temperature_air', nom='Température atmosphérique', unite='°C', icone='bi-thermometer-half',
-             min_physique=-5, max_physique=55, valeur_initiale=24, seuil_bas_normal=16, seuil_haut_normal=30,
-             seuil_critique_bas=10, seuil_critique_haut=38, precision=1),
-        dict(code='humidite_air', nom='Humidité relative', unite='%', icone='bi-moisture',
-             min_physique=0, max_physique=100, valeur_initiale=65, seuil_bas_normal=30, seuil_haut_normal=80,
-             seuil_critique_bas=15, seuil_critique_haut=92, precision=1),
+        dict(code='ozone', nom='Ozone (O₃)', unite='µg/m³', icone='bi-cloud-haze',
+             min_physique=0, max_physique=500, valeur_initiale=30, seuil_haut_normal=100,
+             seuil_critique_haut=180, precision=0),
     ],
     'eau_niveau': [
         dict(code='niveau_eau', nom='Niveau d\'eau', unite='%', icone='bi-droplet',
@@ -94,43 +84,28 @@ TYPES = {
              min_physique=0, max_physique=200, valeur_initiale=10, seuil_haut_normal=40,
              seuil_critique_haut=80, precision=1),
     ],
-    'securite': [
-        dict(code='fumee', nom='Détecteur de fumée', unite='ppm', icone='bi-fire',
-             min_physique=0, max_physique=2000, valeur_initiale=1, seuil_haut_normal=50,
-             seuil_critique_haut=200, precision=1),
-        dict(code='co', nom='Monoxyde de carbone (CO)', unite='ppm', icone='bi-exclamation-triangle',
-             min_physique=0, max_physique=500, valeur_initiale=1.5, seuil_haut_normal=9,
-             seuil_critique_haut=35, precision=1),
-        dict(code='gaz_inflammables', nom='Gaz inflammables', unite='ppm', icone='bi-fire',
-             min_physique=0, max_physique=10000, valeur_initiale=20, seuil_haut_normal=200,
-             seuil_critique_haut=1000, precision=0),
-        dict(code='polluant', nom='Gaz polluants', unite='ppm', icone='bi-cloud-haze',
-             min_physique=0, max_physique=1000, valeur_initiale=8, seuil_haut_normal=100,
-             seuil_critique_haut=300, precision=1),
-    ],
 }
+
+# Modules alimentés par les API Open-Meteo (données réelles) au lieu du moteur virtuel.
+MODULES_OPENMETEO = {'air', 'meteo'}
 
 STATIONS = [
     dict(code='buj-centre', nom='Station Centre-ville', ville='Bujumbura', latitude='-3.382000',
          longitude='29.361000', description='Station fictive du centre administratif',
-         modules=['air', 'meteo', 'securite']),
+         modules=['air', 'meteo']),
     dict(code='buj-rohero', nom='Station Rohero', ville='Bujumbura', latitude='-3.375000',
          longitude='29.365000', description='Station fictive résidentielle de Rohero',
-         modules=['climat', 'eau_niveau', 'eau_qualite']),
+         modules=['eau_niveau', 'eau_qualite']),
     dict(code='buj-kinindo', nom='Station Kinindo', ville='Bujumbura', latitude='-3.410000',
          longitude='29.355000', description='Station fictive de démonstration à Kinindo',
-         modules=['air', 'climat', 'eau_niveau', 'eau_qualite', 'meteo', 'securite']),
+         modules=['air', 'eau_niveau', 'eau_qualite', 'meteo']),
 ]
 
 SCENARIOS = {
     'normal': dict(module=None, description="Conditions environnementales stables et réalistes."),
-    'pollution_air': dict(module='air', description="Pic de CO₂ et de particules fines sur les stations."),
-    'chaleur_extreme': dict(module='climat', description="Températures anormalement élevées, humidité en baisse."),
-    'pluie_forte': dict(module='meteo', description="Précipitations intenses et vent soutenu."),
     'risque_inondation': dict(module='eau_niveau', description="Pluie forte et montée rapide du niveau des eaux."),
     'penurie_eau': dict(module='eau_niveau', description="Baisse progressive du niveau des réservoirs."),
     'contamination_eau': dict(module='eau_qualite', description="pH, turbidité et conductivité anormaux."),
-    'fuite_gaz': dict(module='securite', description="Fumée, CO et gaz inflammables en forte hausse."),
     'panne_capteur': dict(module=None, description="Trois capteurs cessent de transmettre."),
     'personnalise': dict(module=None, description="Scénario défini manuellement par l'administrateur."),
 }
@@ -165,6 +140,18 @@ class Command(BaseCommand):
                 types[definition['code']] = type_capteur
         self.stdout.write(f'{len(types)} types de capteurs prêts.')
 
+        codes_types = {definition['code'] for definitions in TYPES.values()
+                       for definition in definitions}
+        types_obsoletes = TypeCapteur.objects.exclude(code__in=codes_types)
+        CapteurEnvironnemental.objects.filter(type_capteur__in=types_obsoletes).delete()
+        types_obsoletes.delete()
+
+        modules_obsoletes = ModuleEnvironnemental.objects.exclude(code__in=set(modules))
+        CapteurEnvironnemental.objects.filter(module__in=modules_obsoletes).delete()
+        TypeCapteur.objects.filter(module__in=modules_obsoletes).delete()
+        ScenarioSimulation.objects.filter(module__in=modules_obsoletes).update(module=None, actif=False)
+        modules_obsoletes.delete()
+
         stations = []
         for definition in STATIONS:
             emplacement, _ = Emplacement.objects.update_or_create(
@@ -194,8 +181,11 @@ class Command(BaseCommand):
                         code=f'{station.code}-{type_capteur.code}',
                         defaults=dict(nom=f'{type_capteur.nom} – {station.nom}', type_capteur=type_capteur,
                                       station=station, module=modules[code_module],
-                                      source=CapteurEnvironnemental.SIMULE,
-                                      etat=CapteurEnvironnemental.ACTIF, frequence_mesure_s=10,
+                                      source=(CapteurEnvironnemental.API
+                                              if code_module in MODULES_OPENMETEO
+                                              else CapteurEnvironnemental.SIMULE),
+                                      etat=CapteurEnvironnemental.ACTIF,
+                                      frequence_mesure_s=(900 if code_module in MODULES_OPENMETEO else 10),
                                       seuil_min=type_capteur.seuil_bas_normal,
                                       seuil_max=type_capteur.seuil_haut_normal,
                                       parametres=parametres),
@@ -213,6 +203,7 @@ class Command(BaseCommand):
                               duree_s=0, est_systeme=True, actif=True),
             )
         self.stdout.write(f'{len(SCENARIOS)} scénarios prêts.')
+        ScenarioSimulation.objects.exclude(code__in=list(SCENARIOS)).update(actif=False)
 
         for type_capteur in types.values():
             if type_capteur.code == 'volume_eau':
@@ -273,6 +264,8 @@ class Command(BaseCommand):
         pas = timedelta(minutes=15)
         total = 0
         for capteur in capteurs:
+            if capteur.source != CapteurEnvironnemental.SIMULE:
+                continue
             if capteur.mesures.exists():
                 continue
             type_capteur = capteur.type_capteur

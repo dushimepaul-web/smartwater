@@ -71,10 +71,7 @@ def valeur_cible(capteur, effet, maintenant=None, contexte=None):
     d = _diurne(heure)
     trafic = _trafic(heure)
     contexte = _contexte_station(capteur, maintenant) if contexte is None else (contexte or {})
-    if code == 'co2':
-        occupation = trafic + 0.45 * math.exp(-((heure - 13) / 3) ** 2)
-        base = 425 + 260 * occupation
-    elif code == 'pm25':
+    if code == 'pm25':
         base = 10 + 24 * trafic
     elif code == 'pm10':
         base = 18 + 36 * trafic
@@ -86,10 +83,6 @@ def valeur_cible(capteur, effet, maintenant=None, contexte=None):
         if pm10 is None:
             pm10 = 18 + 36 * trafic
         base = calculer_aqi(pm25, pm10)
-    elif code == 'temperature_air':
-        base = 22.5 + 6.5 * d
-    elif code == 'humidite_air':
-        base = 68 - 18 * d
     elif code == 'niveau_eau':
         base = 58 + 20 * math.sin(2 * math.pi * (heure - 6) / 24)
     elif code == 'volume_eau':
@@ -122,14 +115,6 @@ def valeur_cible(capteur, effet, maintenant=None, contexte=None):
         base = 0
     elif code == 'vent':
         base = 9 + 6 * d
-    elif code == 'fumee':
-        base = 0.8 + 0.4 * math.sin(2 * math.pi * heure / 12)
-    elif code == 'co':
-        base = 1.6 + 0.5 * math.sin(2 * math.pi * heure / 10)
-    elif code == 'gaz_inflammables':
-        base = 18 + 6 * math.sin(2 * math.pi * heure / 8)
-    elif code == 'polluant':
-        base = 7 + 3 * math.sin(2 * math.pi * heure / 9)
     else:
         base = capteur.type_capteur.valeur_initiale
 

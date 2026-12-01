@@ -16,7 +16,7 @@
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <span class="brand-icon"><i class="bi bi-globe-americas"></i></span>
-      <span><strong>Smart</strong> Environment<small>IoT simulated platform</small></span>
+      <span><strong>Smart</strong> Environment<small>IoT monitoring platform</small></span>
     </div>
     <div class="side-section">Surveillance</div>
     <nav class="side-nav">
@@ -24,16 +24,12 @@
         <i class="bi bi-grid-1x2"></i> Dashboard</a>
       <a href="{% url 'env_module' 'air' %}" class="{% if request.resolver_match.kwargs.code == 'air' %}active{% endif %}">
         <i class="bi bi-wind"></i> Qualité de l'air</a>
-      <a href="{% url 'env_module' 'climat' %}" class="{% if request.resolver_match.kwargs.code == 'climat' %}active{% endif %}">
-        <i class="bi bi-thermometer-half"></i> Climat</a>
+      <a href="{% url 'env_module' 'meteo' %}" class="{% if request.resolver_match.kwargs.code == 'meteo' %}active{% endif %}">
+        <i class="bi bi-cloud-sun"></i> Météorologie</a>
       <a href="{% url 'env_module' 'eau_niveau' %}" class="{% if request.resolver_match.kwargs.code == 'eau_niveau' %}active{% endif %}">
         <i class="bi bi-droplet"></i> Niveau d'eau</a>
       <a href="{% url 'env_module' 'eau_qualite' %}" class="{% if request.resolver_match.kwargs.code == 'eau_qualite' %}active{% endif %}">
         <i class="bi bi-droplet-half"></i> Qualité de l'eau</a>
-      <a href="{% url 'env_module' 'meteo' %}" class="{% if request.resolver_match.kwargs.code == 'meteo' %}active{% endif %}">
-        <i class="bi bi-cloud-sun"></i> Météorologie</a>
-      <a href="{% url 'env_module' 'securite' %}" class="{% if request.resolver_match.kwargs.code == 'securite' %}active{% endif %}">
-        <i class="bi bi-shield-exclamation"></i> Sécurité</a>
     </nav>
     <div class="side-section">Exploitation</div>
     <nav class="side-nav">
@@ -53,7 +49,8 @@
       {% endif %}
     </nav>
     <div class="side-foot">
-      <div class="sim-badge"><i class="bi bi-cpu"></i> Données <strong>SIMULATED</strong></div>
+      <div class="sim-badge"><i class="bi bi-broadcast"></i> Sources <strong>API · SIMULATED · REAL</strong></div>
+      <a class="legacy-link" href="{% url 'env_public' %}" target="_blank"><i class="bi bi-globe"></i> Page publique (Air · Météo)</a>
       <a class="legacy-link" href="{% url 'dashboard' %}"><i class="bi bi-arrow-left-right"></i> SmartWater historique</a>
       <form method="post" action="{% url 'logout' %}">{% csrf_token %}
         <button class="btn btn-sm btn-outline-light w-100" type="submit"><i class="bi bi-box-arrow-right"></i> Déconnexion</button>
@@ -102,7 +99,7 @@
     </main>
 
     <footer class="app-footer">
-      <span>Smart Environment – plateforme IoT simulée. Les mesures sont générées par des capteurs virtuels et ne remplacent pas des appareils certifiés.</span>
+      <span>Smart Environment – plateforme IoT. Les mesures proviennent d'API publiques (Open-Meteo) ou de capteurs virtuels ; chaque mesure indique sa source (API, SIMULATED, REAL) et ne remplace pas des appareils certifiés.</span>
       <span class="ms-auto">Django • DRF • MQTT • MySQL</span>
     </footer>
   </div>

@@ -51,7 +51,8 @@ class MoteurCapteursVirtuels:
         self._appliquer_pannes(session, effet)
         capteurs = list(
             CapteurEnvironnemental.objects.filter(
-                etat=CapteurEnvironnemental.ACTIF, station__statut='active'
+                etat=CapteurEnvironnemental.ACTIF, station__statut='active',
+                source=CapteurEnvironnemental.SIMULE,
             ).select_related('type_capteur', 'module', 'station')
         )
         capteurs.sort(key=lambda c: (PRIORITE_TYPES.get(c.type_capteur.code, 10), c.id_capteur))
@@ -88,7 +89,8 @@ class MoteurCapteursVirtuels:
         if not nombre:
             return
         capteurs = list(CapteurEnvironnemental.objects.filter(
-            etat=CapteurEnvironnemental.ACTIF).order_by('id_capteur')[:nombre])
+            etat=CapteurEnvironnemental.ACTIF,
+            source=CapteurEnvironnemental.SIMULE).order_by('id_capteur')[:nombre])
         ids = [c.pk for c in capteurs]
         if not ids:
             return
